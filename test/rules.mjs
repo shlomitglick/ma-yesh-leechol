@@ -46,4 +46,10 @@ ok((await getDocs(collection(B.db,'houses',A.hid,'items'))).size===2,'B sees sha
 ok((await getDocs(query(collection(B.db,'recipes'),where('houseId','==',A.hid)))).size===3,'B sees house recipes incl private');
 await expectFail(updateDoc(doc(C.db,'users',C.uid),{houseId:A.hid}),'C points houseId at A house');
 await expectFail(updateDoc(doc(B.db,'users',B.uid),{username:'Hacker'}),'username change');
+{const rs=await getDocs(query(collection(A.db,'recipes'),where('houseId','==',A.hid)));const rid=rs.docs[0].id;
+await setDoc(doc(C.db,'recipes',rid,'reviews',C.uid),{name:'C',rating:4,text:'טעים',at:1});ok(true,'C reviews recipe');
+await expectFail(setDoc(doc(C.db,'recipes',rid,'reviews',A.uid),{name:'C',rating:1,text:'x',at:1}),'C writes as A');
+await expectFail(setDoc(doc(C.db,'recipes',rid,'reviews',C.uid),{name:'C',rating:1,evil:1}),'extra keys');
+await expectFail(setDoc(doc(C.db,'recipes','nope','reviews',C.uid),{name:'C',rating:1,text:'',at:1}),'review on missing recipe');
+ok((await getDocs(collection(A.db,'recipes',rid,'reviews'))).size===1,'A reads reviews');}
 for(const x of [A,B,C])await deleteApp(x.app);process.exit()

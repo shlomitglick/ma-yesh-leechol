@@ -65,6 +65,15 @@ service cloud.firestore {
         && (resource.data.owner == me() || inHouse(resource.data.houseId))
         && request.resource.data.owner == resource.data.owner;
       allow delete: if signedIn() && (resource.data.owner == me() || inHouse(resource.data.houseId));
+
+      // ratings and comments: one per person, only your own
+      match /reviews/{uid} {
+        allow read: if signedIn();
+        allow write: if signedIn() && me() == uid
+          && exists(/databases/$(database)/documents/recipes/$(id))
+          && (request.resource == null
+              || request.resource.data.keys().hasOnly(['name', 'rating', 'text', 'at']));
+      }
     }
   }
 }

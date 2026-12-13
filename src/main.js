@@ -170,7 +170,7 @@ act($('#goFridge'),()=>go('pantry'));
 act($('#goEat'),()=>go('eat'));
 act($('#goShop'),()=>openOv('shop'));
 function openOv(id){if(id==='shop')renderShop();$('#'+id).classList.add('open');$('#'+id).scrollTop=0}
-function closeOv(id){$('#'+id).classList.remove('open')}
+function closeOv(id){$('#'+id).classList.remove('open');if(id==='rv')stopReviews()}
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeOv(b.dataset.close));
 
 /* ---------- pantry ---------- */
@@ -237,8 +237,7 @@ $('#shForm').onsubmit=e=>{e.preventDefault();const name=$('#shIn').value.trim();
   const ex=Object.values(S.items).find(x=>norm(x.name)===norm(name));
   if(ex)put('items',ex.id,{...ex,level:'out'});else put('items',uid('i'),{name,cat:'',level:'out',exp:''});
   $('#shIn').value=''};
-$('#shCopy').onclick=async()=>{const t='רשימת קניות:\n'+shopItems().map(i=>'- '+i.name).join('\n');
-  try{await navigator.clipboard.writeText(t);toast('הרשימה הועתקה, אפשר להדביק בוואטסאפ')}catch(e){toast('ההעתקה לא עבדה כאן')}};
+$('#shCopy').onclick=()=>{const t='🛒 רשימת קניות:\n'+shopItems().map(i=>'• '+i.name).join('\n');shareText(t,'הרשימה הועתקה, אפשר להדביק בוואטסאפ')};
 
 /* ---------- bubbles ---------- */
 const stage=$('#stage');const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -321,8 +320,8 @@ $('#addRecipe').onclick=()=>openEditor(null);
 
 /* recipe view */
 let viewId=null;
-function openView(id){viewId=id;renderView();openOv('rv')}
-function renderView(){const own=!!S.recipes[viewId];const r=S.recipes[viewId]||FOREIGN[viewId];if(!r){closeOv('rv');return}$('#rvEdit').textContent=own?'עריכה':'העתקה אליי';
+function openView(id){viewId=id;renderView();openOv('rv');const r=S.recipes[id]||FOREIGN[id];if(r)watchReviews(r)}
+function renderView(){const own=!!S.recipes[viewId];const r=S.recipes[viewId]||FOREIGN[viewId];if(!r){closeOv('rv');return}$('#rvEdit').textContent=own?'עריכה':'הוספה למתכונים שלי';
   const miss=missingOf(r),src=photoSrc(r.photo);
   const likes=arr(r.likes),rating=Math.min(5,+r.rating||0);
   $('#rvBody').innerHTML=`<div class="rvhead"><div class="plate">${src?`<img src="${esc(src)}" alt="">`:''}</div><h3>${esc(r.name)}</h3>
@@ -336,7 +335,37 @@ function renderView(){const own=!!S.recipes[viewId];const r=S.recipes[viewId]||F
   const mb=$('#rvMiss');if(mb)mb.onclick=()=>{let n=0;for(const i of miss){if(findItem(i.name))continue;
       put('items',uid('i'),{name:i.name.trim(),cat:'',level:'out',exp:''});n++}
     toast(n?`נוספו ${n} לרשימת הקניות`:'הם כבר ברשימת הקניות')}}
-$('#rvEdit').onclick=()=>{if(!viewId)return;if(S.recipes[viewId])return openEditor(S.recipes[viewId]);const r=FOREIGN[viewId];if(!r||!ready())return;const {id,owner,houseId,private:_p,...rest}=r;put('recipes',uid('r'),{...rest,likes:[],created:Date.now()});toast('המתכון נוסף למתכונים שלך')};
+$('#rvEdit').onclick=()=>{if(!viewId)return;if(S.recipes[viewId])return openEditor(S.recipes[viewId]);const r=FOREIGN[viewId];if(!r||!ready())return;
+  const key=revKeyOf(r);const have=Object.values(S.recipes).find(x=>x.id===key||x.origin===key);if(have){toast('המתכון הזה כבר אצלך');return openView(have.id)}
+  const {id,owner,houseId,private:_p,rating:_r,likes:_l,...rest}=r;const nid=uid('r');
+  put('recipes',nid,{...rest,cats:arr(r.cats).filter(c=>c!==PRIV),likes:[],rating:0,origin:key,originOwner:r.originOwner||owner,created:Date.now()});
+  toast('המתכון נוסף למתכונים שלך, אפשר לדרג אותו');openView(nid)};
+function recipeText(r){const L=['🍽 '+r.name];if(r.time)L.push('⏱ '+fmtTime(r.time));if(arr(r.cats).length)L.push(arr(r.cats).filter(c=>c!==PRIV).join(' · '));
+  const ings=arr(r.ings).filter(i=>norm(i.name));if(ings.length){L.push('','מצרכים:');ings.forEach(i=>L.push('• '+i.name+(i.amt?' – '+i.amt:'')))}
+  if(r.steps)L.push('','הוראות:',r.steps);if(r.notes)L.push('','הערות:',r.notes);L.push('','(מהאפליקציה "מה יש לאכול?")');return L.join('\n')}
+async function shareText(t,okMsg){if(navigator.share){try{await navigator.share({text:t});return}catch(e){if(e&&e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(t);toast(okMsg)}catch(e){toast('ההעתקה לא עבדה כאן')}}
+$('#rvShare').onclick=()=>{const r=S.recipes[viewId]||FOREIGN[viewId];if(r)shareText(recipeText(r),'המתכון הועתק, אפשר להדביק בוואטסאפ')};
+/* reviews */
+let revUnsub=null,revKey=null,REV=[],myRev={rating:0},revDirty=false;
+const revKeyOf=r=>r.origin||r.id;
+function stopReviews(){if(revUnsub){try{revUnsub()}catch(e){}}revUnsub=null;revKey=null}
+function watchReviews(r){const k=revKeyOf(r);if(k===revKey)return;stopReviews();revKey=k;REV=[];myRev={rating:+r.rating||0};revDirty=false;$('#rvText').value='';drawRevStars();drawRevList();
+  $('#rvRev').classList.toggle('hide',!auth.currentUser);if(!auth.currentUser)return;
+  revUnsub=onSnapshot(collection(fdb,'recipes',k,'reviews'),s=>{REV=s.docs.map(d=>({...d.data(),id:d.id}));const mine=REV.find(x=>x.id===auth.currentUser.uid);
+    if(mine&&!revDirty){myRev={rating:+mine.rating||myRev.rating||0};$('#rvText').value=mine.text||'';drawRevStars()}drawRevList()},e=>{console.warn(e);$('#rvRevList').innerHTML='<p class="frnote">לא הצלחתי לטעון תגובות</p>'})}
+const starStr=n=>'★'.repeat(n)+'<span style="color:#E8DDB0">'+'★'.repeat(5-n)+'</span>';
+function drawRevList(){const me=auth.currentUser&&auth.currentUser.uid;const others=REV.filter(x=>x.id!==me&&(x.rating||x.text));
+  const rated=others.filter(x=>+x.rating);const avg=rated.length?rated.reduce((a,x)=>a+(+x.rating),0)/rated.length:0;
+  $('#rvRevAvg').innerHTML=rated.length?`<div class="revavg">דירוג החברים: <span style="color:#C9A227">★</span> ${avg.toFixed(1)} (${rated.length})</div>`:'';
+  others.sort((a,b)=>(b.at||0)-(a.at||0));
+  $('#rvRevList').innerHTML=others.length?others.map(x=>{const d=x.at?new Date(x.at):null;const n=Math.max(0,Math.min(5,+x.rating||0));return `<div class="rev"><div class="who2"><span>${esc(x.name||'חבר/ה')}</span>${n?`<span class="st">${starStr(n)}</span>`:''}</div>${x.text?`<p>${esc(x.text)}</p>`:''}${d?`<time>${d.getDate()}.${d.getMonth()+1}.${d.getFullYear()}</time>`:''}</div>`}).join(''):'<p class="frnote" style="color:#9a8a4a">עוד אין תגובות של חברים</p>'}
+function drawRevStars(){$('#rvStars').innerHTML=[1,2,3,4,5].map(i=>{const f=i<=myRev.rating;return `<button type="button" data-s="${i}" aria-label="${i} כוכבים"><svg width="38" height="38" viewBox="0 0 44 44"><path d="M22 5 L27 16.5 L39.5 17.5 L30 26 L33 38.5 L22 32 L11 38.5 L14 26 L4.5 17.5 L17 16.5 Z" fill="${f?'#FBE36E':'#FFFBEA'}" stroke="${f?'#9a7a1e':'#D9C98A'}" stroke-width="3" stroke-linejoin="round"/></svg></button>`}).join('')}
+$('#rvStars').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;const v=+b.dataset.s;myRev.rating=myRev.rating===v?0:v;revDirty=true;drawRevStars()};
+$('#rvText').oninput=()=>{revDirty=true};
+$('#rvSend').onclick=async()=>{if(!ready()||!revKey)return;const t=$('#rvText').value.trim();
+  try{await setDoc(doc(fdb,'recipes',revKey,'reviews',ME.uid),{name:ME.username,rating:myRev.rating||0,text:t,at:Date.now()});revDirty=false;
+    const own=S.recipes[viewId];if(own&&(+own.rating||0)!==(myRev.rating||0))put('recipes',own.id,{...own,rating:myRev.rating||0});toast('התגובה נשמרה')}catch(e){dbErr(e)}};
 
 /* ---------- recipe editor ---------- */
 let ed=null;
@@ -386,6 +415,7 @@ $('#edSave').onclick=()=>{const name=$('#edName').value.trim();if(!name){$('#edN
   const time=Math.max(0,Math.min(999,parseInt($('#edTime').value,10)||0));
   const rec={name,time,cats:[...ed.cats],ings,steps:$('#edSteps').value.trim(),notes:$('#edNotes').value.trim(),rating:ed.rating||0,likes:[...ed.likes],photo:ed.photo||null,created:ed.created||Date.now()};
   put('recipes',ed.id,rec);closeOv('ed');
+  if(ME&&rec.rating){const k=ed.origin||ed.id;setDoc(doc(fdb,'recipes',k,'reviews',ME.uid),{name:ME.username,rating:rec.rating,at:Date.now()},{merge:true}).catch(e=>console.warn(e))}
   if($('#rv').classList.contains('open'))renderView();
   toast('המתכון נשמר')};
 $('#edDel').onclick=async()=>{const r=S.recipes[ed.id];if(!r)return;const ok=await dialog(`למחוק את "${r.name}"?`,false,'מחיקה');if(!ok)return;closeOv('ed');closeOv('rv');del('recipes',r.id);toast('המתכון נמחק','ביטול',()=>put('recipes',r.id,r))};

@@ -150,7 +150,8 @@ input,textarea{font:inherit;font-size:16px;color:inherit}
 .save:disabled{opacity:.5}
 
 /* add recipe */
-#ed{background:var(--or);color:var(--brown);z-index:32}
+#ed{background:var(--or);color:var(--brown);z-index:35}
+#rv{z-index:34}
 #ed .bar{background:var(--or)}
 #ed .back{background:#FFF1E2;border:3px solid var(--kr2);color:var(--kr3)}
 #ed section{padding:8px 22px 8px}
@@ -203,6 +204,18 @@ input,textarea{font:inherit;font-size:16px;color:inherit}
 .mk.y{background:var(--yg);border:2px solid var(--dol);color:#55550A}
 .mk.n{background:var(--pk1);border:2px solid var(--rose);color:var(--rose)}
 .txt{white-space:pre-wrap;line-height:1.6;font-weight:500}
+.rvb#rvBody{padding-bottom:6px}
+.rvrev{border-top:3px dashed #F1E2A6;margin:10px 22px 0;padding:6px 0 calc(36px + var(--safe-b))}
+.rev{background:#fff;border:2.5px solid #F1E2A6;border-radius:18px;padding:10px 14px;margin-top:10px}
+.rev .who2{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:#6A5A1C}
+.rev .st{color:#C9A227;letter-spacing:1px}
+.rev p{margin:4px 0 0;white-space:pre-wrap;font-weight:500}
+.rev time{font-size:12.5px;color:#9a8a4a;font-weight:500}
+.revavg{font-weight:700;color:#7a6820;margin:4px 0}
+.revform{margin-top:16px}
+.revform textarea{width:100%;border:3px solid var(--must);border-radius:18px;background:#fff;padding:10px 14px;outline:none;resize:vertical;color:#5f5218;font-weight:500;min-height:70px;margin-top:6px}
+.revform .stars button{width:40px;height:40px}
+#rv .edit+.edit{margin-inline-start:8px}
 .bigbtn{display:block;width:100%;margin-top:14px;height:50px;border-radius:25px;background:var(--pk1);border:3px solid var(--rose);color:#8f4457;font-weight:700;font-size:16px;box-shadow:inset 0 -4px 0 #F6CBD3}
 
 /* shopping list */
@@ -426,8 +439,14 @@ input,textarea{font:inherit;font-size:16px;color:inherit}
 
 <!-- ================= RECIPE VIEW ================= -->
 <div class="ov" id="rv" role="dialog" aria-label="מתכון">
-  <div class="bar"><button class="back" data-close="rv" aria-label="חזרה">›</button><span style="flex:1"></span><button class="edit" id="rvEdit">עריכה</button></div>
+  <div class="bar"><button class="back" data-close="rv" aria-label="חזרה">›</button><span style="flex:1"></span><button class="edit" id="rvShare">ייצוא</button><button class="edit" id="rvEdit">עריכה</button></div>
   <div class="rvb" id="rvBody"></div>
+  <div class="rvb rvrev" id="rvRev">
+    <h4>תגובות ודירוגים</h4>
+    <div id="rvRevAvg"></div>
+    <div id="rvRevList"></div>
+    <div class="revform"><div class="lbl" style="font-size:16px;color:#6A5A1C">הדירוג והתגובה שלך</div><div class="stars" id="rvStars"></div><textarea id="rvText" rows="2" maxlength="500" placeholder="מה חשבת על המתכון?"></textarea><button class="bigbtn" id="rvSend" style="background:var(--yg);border-color:var(--dol);color:#55550A;box-shadow:inset 0 -4px 0 var(--olive)">שליחה</button></div>
+  </div>
 </div>
 
 <!-- ================= ME / HOUSE ================= -->
