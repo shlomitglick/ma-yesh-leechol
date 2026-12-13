@@ -1,0 +1,13 @@
+const {chromium}=require('/opt/node22/lib/node_modules/playwright');const W=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const p=await b.newPage({viewport:{width:414,height:896},deviceScaleFactor:2});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.goto('http://localhost:8123/?emu');await W(2500);
+await p.click('#btnSignup');await p.fill('#auUser','שוקי');await p.fill('#auEmail','s@t.com');await p.fill('#auPass','secret123');await p.click('#auGo');await W(3000);
+await p.evaluate(()=>document.getElementById('pantry').scrollIntoView());await W(500);
+await p.evaluate(()=>document.querySelector('#pcats [data-new]').scrollIntoView({inline:'center'}));await W(300);
+await p.screenshot({path:'/home/user/test/p-plus.png'});
+await p.click('#pcats [data-new]');await W(400);await p.keyboard.type('חטיפים');await p.screenshot({path:'/home/user/test/p-dlg.png'});await p.keyboard.press('Enter');await W(1000);
+console.log(await p.evaluate(()=>[...document.querySelectorAll('#pcats .chip')].map(c=>c.textContent+(c.classList.contains('on')?'*':'')).join('|')));
+await p.click('#addItem');await W(400);console.log('sheet',await p.evaluate(()=>[...document.querySelectorAll('#itCats .chip')].map(c=>c.textContent+(c.classList.contains('on')?'*':'')).join('|')));
+await p.screenshot({path:'/home/user/test/p-sheet.png'});
+console.log(JSON.stringify(errs));await b.close()})();

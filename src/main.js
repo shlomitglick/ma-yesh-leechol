@@ -177,7 +177,7 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeOv(b.dat
 function renderPantry(){
   const cats=S.meta.pantryCats;
   if(!cats.includes(ui.pcat))ui.pcat='הכל';
-  $('#pcats').innerHTML=cats.map(c=>`<button class="chip ${c===ui.pcat?'on':'off'}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+  $('#pcats').innerHTML=cats.map(c=>`<button class="chip ${c===ui.pcat?'on':'off'}" data-c="${esc(c)}">${esc(c)}</button>`).join('')+(cats.length%2===0?'<span></span>':'')+'<button class="chip off add" data-new aria-label="קטגוריה חדשה">+</button>';
   const q=norm(ui.pq);
   const all=Object.values(S.items);
   let list=all.filter(it=>(ui.pcat==='הכל'||it.cat===ui.pcat)&&(!q||norm(it.name).includes(q)));
@@ -191,7 +191,8 @@ function renderPantry(){
     return `<div class="it lv-${lv}${ex?' expd':''}" data-id="${esc(it.id)}">${badge}<button class="nm" data-edit style="text-align:start">${esc(it.name)}</button>${it.cat?`<div class="cat">${esc(it.cat)}</div>`:''}<div class="bot"><button class="lvp" data-cyc aria-label="מצב: ${esc(LVT[lv])}, לחיצה לשינוי">${esc(LVT[lv])}</button><span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div></div>`}).join('');
   $('#pempty').innerHTML=list.length?'':(all.length?'<div class="empty" style="color:#3F646B">לא נמצא מצרך כזה</div>':(!auth.currentUser?'<div class="empty" style="color:#3F646B"><b>צריך להתחבר</b>כדי לשמור את המצרכים שלך<br><button class="mini" data-login style="margin-top:10px">התחברות</button></div>':S.loaded?'<div class="empty" style="color:#3F646B"><b>עוד אין מצרכים</b>לחצי על הצנצנת למעלה כדי להוסיף את מה שיש בבית</div>':'<div class="empty" style="color:#3F646B">טוען...</div>'));
 }
-$('#pcats').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;ui.pcat=ui.pcat===b.dataset.c?'הכל':b.dataset.c;renderPantry()};
+$('#pcats').onclick=async e=>{if(e.target.closest('[data-new]')){if(!ready())return;const n=await dialog('שם הקטגוריה החדשה',true,'הוספה');if(!n)return;if(!S.meta.pantryCats.includes(n))putMeta({pantryCats:[...S.meta.pantryCats,n]});ui.pcat=n;renderPantry();return}
+  const b=e.target.closest('[data-c]');if(!b)return;ui.pcat=ui.pcat===b.dataset.c?'הכל':b.dataset.c;renderPantry()};
 $('#pq').oninput=e=>{ui.pq=e.target.value;renderPantry()};
 $('#items').onclick=e=>{const card=e.target.closest('.it');if(!card)return;const it=S.items[card.dataset.id];if(!it)return;
   if(e.target.closest('[data-cyc]')){const order=LV.map(l=>l[0]);const lv=order[(order.indexOf(it.level)+1)%order.length];put('items',it.id,{...it,level:lv})}
