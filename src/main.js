@@ -175,7 +175,7 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeOv(b.dat
 
 /* ---------- pantry ---------- */
 function renderPantry(){
-  const cats=['הכל',...S.meta.pantryCats];
+  const cats=S.meta.pantryCats;
   if(!cats.includes(ui.pcat))ui.pcat='הכל';
   $('#pcats').innerHTML=cats.map(c=>`<button class="chip ${c===ui.pcat?'on':'off'}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
   const q=norm(ui.pq);
@@ -191,7 +191,7 @@ function renderPantry(){
     return `<div class="it lv-${lv}${ex?' expd':''}" data-id="${esc(it.id)}">${badge}<button class="nm" data-edit style="text-align:start">${esc(it.name)}</button>${it.cat?`<div class="cat">${esc(it.cat)}</div>`:''}<div class="bot"><button class="lvp" data-cyc aria-label="מצב: ${esc(LVT[lv])}, לחיצה לשינוי">${esc(LVT[lv])}</button><span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div></div>`}).join('');
   $('#pempty').innerHTML=list.length?'':(all.length?'<div class="empty" style="color:#3F646B">לא נמצא מצרך כזה</div>':(!auth.currentUser?'<div class="empty" style="color:#3F646B"><b>צריך להתחבר</b>כדי לשמור את המצרכים שלך<br><button class="mini" data-login style="margin-top:10px">התחברות</button></div>':S.loaded?'<div class="empty" style="color:#3F646B"><b>עוד אין מצרכים</b>לחצי על הצנצנת למעלה כדי להוסיף את מה שיש בבית</div>':'<div class="empty" style="color:#3F646B">טוען...</div>'));
 }
-$('#pcats').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;ui.pcat=b.dataset.c;renderPantry()};
+$('#pcats').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;ui.pcat=ui.pcat===b.dataset.c?'הכל':b.dataset.c;renderPantry()};
 $('#pq').oninput=e=>{ui.pq=e.target.value;renderPantry()};
 $('#items').onclick=e=>{const card=e.target.closest('.it');if(!card)return;const it=S.items[card.dataset.id];if(!it)return;
   if(e.target.closest('[data-cyc]')){const order=LV.map(l=>l[0]);const lv=order[(order.indexOf(it.level)+1)%order.length];put('items',it.id,{...it,level:lv})}
@@ -320,7 +320,14 @@ $('#addRecipe').onclick=()=>openEditor(null);
 
 /* recipe view */
 let viewId=null;
-function openView(id){viewId=id;renderView();openOv('rv');const r=S.recipes[id]||FOREIGN[id];if(r)watchReviews(r)}
+function openView(id){viewId=id;ui.amt='';renderView();openOv('rv');const r=S.recipes[id]||FOREIGN[id];if(r)watchReviews(r)}
+function amtBlock(r){const names=[...new Set(arr(r.ings).map(i=>String(i.name||'').trim()).filter(n=>norm(n)))];if(!names.length)return'';
+  if(ui.amt&&!names.includes(ui.amt))ui.amt='';
+  const chips=names.map(n=>{const it=findItem(n),lv=it?(isExp(it)?'out':(LVT[it.level]?it.level:'lots')):'out';
+    return `<button class="chip ingc lv-${lv}${ui.amt===n?' sel':''}" data-n="${esc(n)}">${esc(n)}<span class="ingl">${esc(LVT[lv])}</span></button>`}).join('');
+  const it=ui.amt?findItem(ui.amt):null,cur=it?(isExp(it)?'out':it.level):'out';
+  return `<div class="rvamt" id="rvAmt"><h4>כמה נשאר?</h4><p class="amtnote">לחיצה על מצרך ואז בחירה כמה נשאר ממנו בבית</p><div class="wrap">${chips}</div>
+  ${ui.amt?`<div class="amtpick"><div class="amtt">כמה ${esc(ui.amt)} נשאר?</div><div class="lvrow">${LV.map(([k,t])=>`<button type="button" class="lv-${k}${cur===k?' sel':''}" data-lv="${k}">${t}</button>`).join('')}</div></div>`:''}</div>`}
 function renderView(){const own=!!S.recipes[viewId];const r=S.recipes[viewId]||FOREIGN[viewId];if(!r){closeOv('rv');return}$('#rvEdit').textContent=own?'עריכה':'הוספה למתכונים שלי';
   const miss=missingOf(r),src=photoSrc(r.photo);
   const likes=arr(r.likes),rating=Math.min(5,+r.rating||0);
@@ -331,7 +338,12 @@ function renderView(){const own=!!S.recipes[viewId];const r=S.recipes[viewId]||F
   <h4>מצרכים</h4><ul>${arr(r.ings).filter(i=>norm(i.name)).map(i=>{const it=findItem(i.name),has=it&&avail(it);return `<li><span class="mk ${has?'y':'n'}">${has?'✓':'✕'}</span>${esc(i.name)}<span class="am">${esc(i.amt||'')}</span></li>`}).join('')||'<li>לא נכתבו מצרכים</li>'}</ul>
   ${miss.length?`<button class="bigbtn" id="rvMiss">הוספת ${miss.length} החסרים לרשימת הקניות</button>`:'<p class="ok" style="font-weight:700;margin:12px 0 0">✓ יש בבית את כל המצרכים</p>'}
   ${r.steps?`<h4>הוראות</h4><div class="txt">${esc(r.steps)}</div>`:''}
-  ${r.notes?`<h4>הערות</h4><div class="txt">${esc(r.notes)}</div>`:''}`;
+  ${r.notes?`<h4>הערות</h4><div class="txt">${esc(r.notes)}</div>`:''}
+  ${amtBlock(r)}`;
+  const ac=$('#rvAmt');if(ac)ac.onclick=e=>{const c=e.target.closest('[data-n]');if(c){ui.amt=ui.amt===c.dataset.n?'':c.dataset.n;return renderView()}
+    const l=e.target.closest('[data-lv]');if(!l||!ui.amt||!ready())return;const it=findItem(ui.amt),lv=l.dataset.lv;
+    if(it)put('items',it.id,{...it,level:lv,...(lv!=='out'&&isExp(it)?{exp:''}:{})});else put('items',uid('i'),{name:ui.amt,cat:'',level:lv,exp:''});
+    toast(`${ui.amt}: ${LVT[lv]}`);ui.amt='';renderView()};
   const mb=$('#rvMiss');if(mb)mb.onclick=()=>{let n=0;for(const i of miss){if(findItem(i.name))continue;
       put('items',uid('i'),{name:i.name.trim(),cat:'',level:'out',exp:''});n++}
     toast(n?`נוספו ${n} לרשימת הקניות`:'הם כבר ברשימת הקניות')}}
