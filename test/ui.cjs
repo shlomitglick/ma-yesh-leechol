@@ -1,0 +1,17 @@
+const {chromium}=require('/opt/node22/lib/node_modules/playwright');
+(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const p=await b.newPage({viewport:{width:414,height:896},deviceScaleFactor:2});const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text().slice(0,160))});
+await p.goto('http://localhost:8123/?emu');await p.waitForTimeout(2500);
+await p.click('#btnSignup');await p.fill('#auUser','שוקי');await p.fill('#auEmail','s@t.com');await p.fill('#auPass','secret123');await p.click('#auGo');await p.waitForTimeout(3000);
+console.log('auth hidden',await p.evaluate(()=>document.getElementById('authBtns').classList.contains('hide')));
+await p.evaluate(()=>document.getElementById('pantry').scrollIntoView());await p.waitForTimeout(500);
+await p.click('#addItem');await p.waitForTimeout(400);await p.fill('#itName','מילקי');await p.click('#itCats [data-c="מוכן לאכילה"]');await p.click('#itSave');await p.waitForTimeout(800);
+await p.click('#addItem');await p.waitForTimeout(400);await p.fill('#itName','פסטה');await p.click('#itSave');await p.waitForTimeout(800);
+await p.screenshot({path:'/home/user/test/ui-pantry.png'});
+await p.evaluate(()=>document.getElementById('recipes').scrollIntoView());await p.waitForTimeout(500);
+await p.click('#addRecipe');await p.waitForTimeout(500);await p.fill('#edName','פסטה ברוטב');await p.fill('#edTime','15');await p.fill('#edIngs .in >> nth=0','פסטה');await p.click('#edSave');await p.waitForTimeout(1200);
+await p.screenshot({path:'/home/user/test/ui-recipes.png'});
+await p.click('#tbMore');await p.waitForTimeout(600);await p.screenshot({path:'/home/user/test/ui-me.png'});
+await p.click('#meFriends');await p.waitForTimeout(600);await p.screenshot({path:'/home/user/test/ui-fr.png'});
+await p.reload();await p.waitForTimeout(3000);console.log('after reload items',await p.evaluate(()=>document.querySelectorAll('.it').length),'cards',await p.evaluate(()=>document.querySelectorAll('#cards .card').length));
+console.log(JSON.stringify(errs,null,1));await b.close()})();

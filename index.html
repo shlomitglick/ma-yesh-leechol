@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFE797">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="מה יש לאכול">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>מה יש לאכול?</title>
+<meta name="claude:search" content="אפליקציית בית למתכונים ולמלאי המטבח, בעברית. מסמנים כמה נשאר מכל מצרך במקרר ובמזווה, מוסיפים מתכונים עם תמונה, מצרכים וזמן הכנה, ורואים מה אפשר לבשל עם מה שיש ורשימת קניות שנבנית לבד. עיצוב פסטלי מאויר עם מקרר, שקית קניות וצלחת, ובועות סבון צפות של חטיפים מוכנים לאכילה. Pantry tracker, recipe box, meal planner and shopping list.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;
+--yel:#FFE797;--pk1:#F9DCDF;--pk2:#EA96A9;--pk3:#F891A9;--py:#FBE8A1;--yg:#DEDD7B;--pb:#E0F2F4;--gb:#C0D5D9;
+--mauve:#D8B3CC;--rose:#B76577;--must:#BBA965;--olive:#B3B26C;--slate:#A1B8C2;--teal:#588991;--dol:#6E6E0C;
+--kr1:#D9B184;--kr2:#C29767;--kr3:#7E5A3A;--brown:#6B4A2E;--brown2:#8A5E36;--or:#FFE1C2;
+--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);--tbh:calc(62px + var(--safe-b))}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font:500 16px/1.4 Fredoka,"Varela Round",Rubik,system-ui,sans-serif;color:var(--brown);background:var(--yel)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,textarea{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.hide{display:none!important}
+#app{height:calc(100vh - var(--tbh));height:calc(100dvh - var(--tbh));overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:none}
+#app>section{height:100%;scroll-snap-align:start;scroll-snap-stop:always;position:relative;overflow:hidden;display:flex;flex-direction:column}
+
+/* ---------- shared chips ---------- */
+.chip{height:38px;padding:0 14px;border-radius:19px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:16px;font-weight:700;white-space:nowrap;transition:transform .12s}
+.chip:active{transform:scale(.95)}
+.chip.on{background:var(--yg);border:3px solid var(--dol);color:#55550A;box-shadow:inset 0 -4px 0 var(--olive)}
+.chip.on::before{content:"✓"}
+.hscroll{overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.hscroll::-webkit-scrollbar{display:none}
+.grid2{display:grid;grid-template-rows:repeat(2,38px);grid-auto-flow:column;grid-auto-columns:max-content;gap:8px;width:max-content;padding:2px}
+
+/* ---------- top bands (pantry + recipes) ---------- */
+.band{padding:calc(14px + var(--safe-t)) 14px 14px;border-radius:0 0 28px 28px;flex:none;position:relative;z-index:2}
+.row{display:flex;gap:10px;align-items:center}
+.search{flex:1;height:52px;border-radius:26px;display:flex;align-items:center;gap:8px;padding:0 14px}
+.search input{flex:1;border:0;background:none;outline:none;font-weight:600;height:100%}
+.addbtn{width:60px;height:56px;flex:none}
+.addbtn svg{width:100%;height:100%;display:block}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 20px 6px;font-size:14px;font-weight:700;flex:none}
+.meta button{font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.list{flex:1;overflow-y:auto;padding:4px 16px 28px;overscroll-behavior-y:auto}
+.empty{text-align:center;padding:30px 20px;font-weight:600;line-height:1.5}
+.empty b{display:block;font-size:20px;margin-bottom:4px}
+
+/* ---------- pantry ---------- */
+#pantry{background:var(--pb)}
+#pantry .band{background:#9CC3CA;border-bottom:4px solid var(--teal)}
+#pantry .search{background:#FDEEF0;border:3.5px solid var(--rose);box-shadow:inset 0 -5px 0 #F6CBD3;color:var(--rose)}
+#pantry .search input{color:#8f4457}
+#pantry .search input::placeholder{color:#C98A99}
+#pantry .chip.off{background:#F2FAFB;border:3px solid var(--teal);color:#3F646B;box-shadow:inset 0 -4px 0 var(--gb)}
+#pantry .chipsrow{margin-top:12px}
+#pantry .meta{color:#3F646B}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.it{background:#FFFDF4;border:3px solid var(--slate);border-radius:20px;box-shadow:0 4px 0 var(--slate);padding:10px 12px 10px;display:flex;flex-direction:column;gap:8px;text-align:start;position:relative;min-height:96px}
+.it .nm{font-size:18px;font-weight:700;color:#3F646B;line-height:1.15;overflow-wrap:anywhere}
+.it .cat{font-size:12.5px;font-weight:600;color:#7FA3AA;margin-top:-6px}
+.it .bot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto}
+.lvp{height:32px;padding:0 12px;border-radius:16px;font-size:14.5px;font-weight:700;border:2.5px solid}
+.meter{display:flex;gap:3px;direction:ltr}
+.meter i{width:7px;height:16px;border-radius:4px;background:#E6EEF0;border:2px solid var(--gb)}
+.lv-closed .lvp{background:var(--pb);border-color:var(--teal);color:#2f5a61}
+.lv-lots .lvp{background:var(--yg);border-color:var(--dol);color:#55550A}
+.lv-half .lvp{background:var(--py);border-color:var(--must);color:#7a6820}
+.lv-little .lvp{background:var(--pk1);border-color:var(--rose);color:#9c4a5e}
+.lv-out .lvp{background:#EEE;border-color:#AAA;color:#777}
+.lv-closed .meter i{background:#9CC3CA;border-color:var(--teal)}
+.lv-lots .meter i:nth-child(-n+3){background:var(--yg);border-color:var(--dol)}
+.lv-half .meter i:nth-child(-n+2){background:#F2D872;border-color:var(--must)}
+.lv-little .meter i:nth-child(1){background:var(--pk2);border-color:var(--rose)}
+.lv-out,.it.expd{opacity:.72;border-style:dashed;box-shadow:none}
+.badge{position:absolute;top:-9px;left:10px;font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;background:#fff;border:2px solid var(--rose);color:var(--rose)}
+.badge.soon{border-color:var(--must);color:#7a6820;background:#FFF6D6}
+.seal{font-size:12px}
+
+/* ---------- home ---------- */
+#home{background:var(--yel) radial-gradient(circle,#FBDA82 2.2px,transparent 2.6px) 0 0/34px 34px}
+#home{padding-top:calc(var(--safe-t) + 18px)}
+#home svg{width:100%;flex:1;min-height:0;display:block}
+#home [role=button]{cursor:pointer;outline:none}
+#home [role=button]:focus-visible{filter:drop-shadow(0 0 6px #588991)}
+.pressable{transition:transform .15s;transform-box:fill-box;transform-origin:center}
+.pressable:active{transform:scale(.96)}
+.edge{position:absolute;left:0;right:0;text-align:center;font-size:13px;font-weight:700;color:#9a8a3a;pointer-events:none;opacity:.85}
+.edge.t{top:calc(6px + var(--safe-t))}.edge.bo{bottom:6px}
+.syncnote{position:absolute;top:calc(26px + var(--safe-t));left:50%;transform:translateX(-50%);font-size:12.5px;font-weight:600;color:#8a7a2a;background:#FFF3C4;border-radius:12px;padding:2px 10px;white-space:nowrap}
+
+/* ---------- bubbles ---------- */
+#eat{background:#FFDBDF}
+#eat h1{margin:0;padding-top:calc(22px + var(--safe-t));text-align:center;font-weight:700;font-size:clamp(44px,13vw,60px);line-height:1.05;color:#E0F3F4;-webkit-text-stroke:5px var(--teal);paint-order:stroke fill;position:relative;z-index:2;pointer-events:none}
+#stage{position:absolute;inset:0}
+.b{position:absolute;left:0;top:0;border-radius:50%;background:#E0F3F4;border:4px solid #588990;box-shadow:inset -9px -9px 0 #9BB9C3;display:grid;place-items:center;cursor:pointer;will-change:transform;touch-action:manipulation}
+.b::before{content:"";position:absolute;width:26%;height:26%;top:12%;right:14%;border-top:5px solid #fff;border-right:5px solid #fff;border-radius:0 100% 0 0;transform:rotate(-12deg)}
+.b span{font-weight:600;color:#3F6A72;text-align:center;line-height:1.05;padding:0 10%;transform:translate(3px,3px);overflow-wrap:anywhere}
+#eat .edge{color:var(--rose);font-size:15px;z-index:3}
+#eat .edge i{display:block;font-style:normal;font-size:22px;line-height:.8;animation:nudge 1.6s ease-in-out infinite}
+@keyframes nudge{50%{transform:translateY(5px)}}
+#eatEmpty{position:absolute;inset:30% 30px auto;text-align:center;color:var(--rose);font-weight:600;line-height:1.5;z-index:2}
+#bubMenu{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);z-index:4;background:#fff;border:3px solid var(--teal);border-radius:22px;padding:8px 10px;display:flex;gap:8px;align-items:center;box-shadow:0 5px 0 var(--slate);white-space:nowrap}
+#bubMenu b{color:#3F646B;padding:0 4px}
+.mini{height:36px;padding:0 12px;border-radius:18px;font-weight:700;font-size:15px;background:var(--pb);border:2.5px solid var(--teal);color:#2f5a61}
+
+/* ---------- recipes ---------- */
+#recipes{background:#FFDBDF}
+#recipes .band{background:var(--pk2);border-bottom:4px solid var(--rose)}
+#recipes .search{background:var(--pb);border:3.5px solid var(--teal);box-shadow:inset 0 -5px 0 var(--gb)}
+#recipes .search input{color:#2f5a61}
+#recipes .search input::placeholder{color:#7FA3AA}
+#rcats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+#rcats .chip{padding:0 6px}
+#recipes .chip.off{background:#FDEEF0;border:3px solid var(--rose);color:var(--rose);box-shadow:inset 0 -4px 0 #F6CBD3}
+#recipes .meta{color:var(--rose)}
+#recipes .meta b{color:#8f4457}
+.cards{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--py);border:3.5px solid var(--must);border-radius:24px;box-shadow:0 5px 0 var(--must);display:flex;gap:12px;padding:12px;align-items:center;text-align:start;width:100%}
+.plate{width:104px;height:84px;flex:none;border-radius:50%;background:var(--pb);border:3.5px solid var(--teal);box-shadow:0 5px 0 #A1B8C2aa;display:grid;place-items:center;position:relative;overflow:hidden}
+.plate::after{content:"";position:absolute;inset:13% 14%;border:3px solid var(--gb);border-radius:50%}
+.plate img{width:82%;height:82%;border-radius:50%;object-fit:cover;position:relative;z-index:1;border:2px solid #fff}
+.ctx{flex:1;display:flex;flex-direction:column;gap:6px}
+.ctx .t{font-size:20px;font-weight:700;color:#6A5A1C;line-height:1.12;overflow-wrap:anywhere}
+.tags{display:flex;gap:5px;flex-wrap:wrap}
+.tag{font-size:13px;font-weight:700;padding:2px 9px;border-radius:12px;background:#fff6d6;border:2px solid var(--must);color:#7a6820}
+.tag.k-חלבי{background:var(--pb);border-color:var(--teal);color:#3F646B}
+.tag.k-בשרי{background:var(--pk1);border-color:var(--rose);color:#9c4a5e}
+.tag.k-פרווה{background:#F1F0C4;border-color:var(--olive);color:#5f5e18}
+.tag.k-דג{background:#E9DDF0;border-color:#9E7A92;color:#7d5a72}
+.foot{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:13.5px;font-weight:700}
+.ok{color:var(--dol)}
+.miss{color:#9c4a5e}
+.likes{color:var(--rose)}
+
+/* ---------- overlays ---------- */
+.ov{position:fixed;inset:0 0 var(--tbh) 0;z-index:30;overflow-y:auto;transform:translateY(102%);transition:transform .28s ease;overscroll-behavior:contain}
+.ov.open{transform:none}
+.bar{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(12px + var(--safe-t)) 16px 10px}
+.bar h2{margin:0;font-size:22px;font-weight:700;flex:1;text-align:center}
+.back{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:700;flex:none}
+.save{height:44px;padding:0 18px;border-radius:22px;background:var(--yg);border:3px solid var(--dol);box-shadow:inset 0 -4px 0 var(--olive);color:#55550A;font-weight:700;font-size:17px;flex:none}
+.save:disabled{opacity:.5}
+
+/* add recipe */
+#ed{background:var(--or);color:var(--brown);z-index:32}
+#ed .bar{background:var(--or)}
+#ed .back{background:#FFF1E2;border:3px solid var(--kr2);color:var(--kr3)}
+#ed section{padding:8px 22px 8px}
+.lbl{font-size:20px;font-weight:700;margin:4px 0 6px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lbl small{font-size:13px;font-weight:500;color:#B08355}
+.uline{width:100%;border:0;border-bottom:3px solid var(--kr2);background:none;outline:none;padding:4px 2px 6px;color:var(--brown2);font-weight:500}
+.uline::placeholder{color:#C4A07C}
+#edName{font-size:24px;font-weight:600}
+.photo{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 0;font-size:14px;color:#B08355;cursor:pointer}
+.photo .plate{width:180px;height:120px}
+.photo .plate img{width:86%;height:86%}
+#ed .chip.off{background:#FFF4E6;border:3px solid var(--kr2);color:#8A6440;box-shadow:inset 0 -4px 0 #F2D9BC}
+.catwrap{position:relative}
+#ed .chip.add{font-size:24px;min-width:70px}
+.ing{display:flex;align-items:flex-end;gap:8px;border-bottom:2px solid #E9B98A;min-height:44px;padding-bottom:2px}
+.ing .dot{width:10px;height:10px;border-radius:50%;background:var(--pk2);border:2px solid var(--rose);flex:none;margin-bottom:13px}
+.ing input{border:0;background:none;outline:none;padding:8px 0;color:var(--brown2)}
+.ing .in{flex:1}
+.ing .am{width:34%;text-align:end;color:#B08355}
+.ing input::placeholder{color:#D3B08C}
+.ing .x{width:32px;height:36px;font-size:20px;color:#C4A07C;flex:none}
+.addrow{display:flex;align-items:center;gap:10px;padding:10px 2px 0;color:#B08355;font-size:15px;font-weight:600}
+.pb{width:38px;height:38px;border-radius:50%;background:var(--yg);border:3px solid var(--dol);color:#55550A;display:grid;place-items:center;font-size:24px;font-weight:700;line-height:1}
+.lined{width:100%;border:0;outline:none;resize:none;color:var(--brown2);background:transparent repeating-linear-gradient(to bottom,transparent 0,transparent 38px,#E9B98A 38px,#E9B98A 40px);line-height:40px;padding:0 2px;min-height:120px;font-weight:500}
+.lined::placeholder{color:#D3B08C}
+.timerow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.timerow input{width:84px;height:44px;border-radius:22px;border:3px solid var(--kr2);background:#FFF4E6;text-align:center;font-weight:600;color:var(--brown2);outline:none}
+.tq{height:36px;padding:0 12px;border-radius:18px;border:2.5px solid var(--kr2);background:#FFF4E6;color:#8A6440;font-weight:600;font-size:14.5px}
+.stars{display:flex;gap:6px}
+.stars button{width:46px;height:46px}
+.who{display:flex;gap:8px;flex-wrap:wrap}
+.who .plus2{height:38px;padding:0 16px;border-radius:19px;border:3px dashed var(--kr3);font-weight:700;color:var(--kr3)}
+.danger{display:block;margin:18px auto 0;color:var(--rose);font-weight:700;text-decoration:underline;padding:10px}
+.edfoot{height:calc(40px + var(--safe-b))}
+
+/* recipe view */
+#rv{background:#FFF7DC;color:#5f5218}
+#rv .bar{background:#FFF7DC}
+#rv .back{background:#fff;border:3px solid var(--must);color:#7a6820}
+#rv .edit{height:44px;padding:0 16px;border-radius:22px;background:#fff;border:3px solid var(--must);font-weight:700;color:#7a6820;flex:none}
+.rvb{padding:0 22px calc(36px + var(--safe-b))}
+.rvhead{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.rvhead .plate{width:230px;height:160px}
+.rvhead h3{margin:4px 0 0;font-size:30px;line-height:1.1;color:#6A5A1C}
+.rvb h4{font-size:20px;margin:22px 0 6px;color:#6A5A1C}
+.rvb ul{list-style:none;margin:0;padding:0}
+.rvb li{display:flex;gap:8px;align-items:center;padding:8px 2px;border-bottom:2px solid #F1E2A6;font-weight:600}
+.rvb li .am{margin-inline-start:auto;color:#9a8a4a;font-weight:500}
+.mk{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;flex:none}
+.mk.y{background:var(--yg);border:2px solid var(--dol);color:#55550A}
+.mk.n{background:var(--pk1);border:2px solid var(--rose);color:var(--rose)}
+.txt{white-space:pre-wrap;line-height:1.6;font-weight:500}
+.bigbtn{display:block;width:100%;margin-top:14px;height:50px;border-radius:25px;background:var(--pk1);border:3px solid var(--rose);color:#8f4457;font-weight:700;font-size:16px;box-shadow:inset 0 -4px 0 #F6CBD3}
+
+/* shopping list */
+#shop{background:#F2DDC0;color:var(--brown)}
+#shop .bar{background:#F2DDC0}
+#shop .back{background:#FFF6EA;border:3px solid var(--kr2);color:var(--kr3)}
+.shb{padding:0 20px calc(36px + var(--safe-b))}
+.shadd{display:flex;gap:8px;margin:4px 0 14px}
+.shadd input{flex:1;height:48px;border-radius:24px;border:3px solid var(--kr2);background:#FFF9F0;padding:0 16px;outline:none;color:var(--brown2)}
+.shadd button{width:48px;height:48px}
+.shgroup{font-size:15px;font-weight:700;color:#9a7650;margin:16px 4px 4px}
+.shi{display:flex;align-items:center;gap:12px;width:100%;text-align:start;padding:10px 6px;border-bottom:2px dashed #D9BB94;font-size:18px;font-weight:600}
+.shi .ck{width:30px;height:30px;border-radius:50%;border:3px solid var(--kr3);background:#FFF9F0;flex:none;display:grid;place-items:center;color:transparent;font-weight:700}
+.shi:active .ck{background:var(--yg);color:#55550A}
+.shi .why{margin-inline-start:auto;font-size:13px;font-weight:700;color:var(--rose)}
+.copy{height:44px;padding:0 16px;border-radius:22px;background:#FFF6EA;border:3px solid var(--kr2);color:var(--kr3);font-weight:700;flex:none}
+
+/* item sheet + dialogs */
+.scrim{position:fixed;inset:0;background:#3a3a1a55;z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.open{opacity:1;pointer-events:auto}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;background:var(--pb);border-top:4px solid var(--teal);border-radius:28px 28px 0 0;padding:18px 18px calc(22px + var(--safe-b));transform:translateY(105%);transition:transform .25s ease;max-height:92dvh;overflow-y:auto;color:#2f5a61;max-width:640px;margin:0 auto}
+#sheet.open{transform:none}
+#sheet h3{margin:0 0 10px;font-size:22px;text-align:center}
+#sheet .fld{margin-top:14px}
+#sheet .fld>span{display:block;font-weight:700;margin-bottom:6px}
+#sheet .txtin{width:100%;height:50px;border-radius:25px;border:3px solid var(--teal);background:#fff;padding:0 16px;outline:none;font-weight:600;color:#2f5a61}
+#sheet .chip.off{background:#F2FAFB;border:3px solid var(--teal);color:#3F646B;box-shadow:inset 0 -4px 0 var(--gb)}
+.wrap{display:flex;gap:8px;flex-wrap:wrap}
+.lvrow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.lvrow button{height:46px;border-radius:16px;border:2.5px solid var(--gb);background:#fff;font-weight:700;font-size:14.5px;color:#3F646B;padding:0 2px}
+.lvrow button.sel{border-width:3px}
+.lvrow .lv-closed.sel{background:#9CC3CA;border-color:var(--teal)}
+.lvrow .lv-lots.sel{background:var(--yg);border-color:var(--dol);color:#55550A}
+.lvrow .lv-half.sel{background:var(--py);border-color:var(--must);color:#7a6820}
+.lvrow .lv-little.sel{background:var(--pk1);border-color:var(--rose);color:#9c4a5e}
+.lvrow .lv-out.sel{background:#EEE;border-color:#999;color:#555}
+.daterow{display:flex;gap:8px;align-items:center}
+.daterow input{flex:1;height:50px;border-radius:25px;border:3px solid var(--teal);background:#fff;padding:0 14px;outline:none;font-weight:600;color:#2f5a61;min-width:0}
+.sheetbtns{display:flex;gap:10px;margin-top:20px;align-items:center}
+.sheetbtns .save{flex:1}
+.ghost{height:44px;padding:0 14px;border-radius:22px;border:2.5px solid var(--rose);color:var(--rose);font-weight:700;background:#fff}
+#dlg{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.9);z-index:50;width:min(340px,88vw);background:#FFFDF4;border:3.5px solid var(--must);border-radius:24px;padding:18px;opacity:0;pointer-events:none;transition:.18s;box-shadow:0 6px 0 var(--must)}
+#dlg.open{opacity:1;pointer-events:auto;transform:translate(-50%,-50%)}
+#dlg p{margin:0 0 12px;font-weight:700;font-size:18px;text-align:center;color:#6A5A1C}
+#dlg input{width:100%;height:48px;border-radius:24px;border:3px solid var(--must);padding:0 14px;outline:none;font-weight:600;color:var(--brown2);background:#fff}
+#dlg .btns{display:flex;gap:10px;margin-top:14px}
+#dlg .btns button{flex:1;height:44px;border-radius:22px;font-weight:700}
+#dlg .y{background:var(--yg);border:3px solid var(--dol);color:#55550A}
+#dlg .n{background:#fff;border:3px solid var(--must);color:#7a6820}
+#toast{position:fixed;left:50%;bottom:calc(var(--tbh) + 14px);transform:translate(-50%,30px);z-index:60;background:#3F646B;color:#fff;border-radius:22px;padding:10px 16px;font-weight:600;display:flex;gap:12px;align-items:center;opacity:0;pointer-events:none;transition:.2s;max-width:92vw}
+#toast.open{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast button{color:var(--yg);font-weight:700;text-decoration:underline}
+.tb{position:fixed;left:0;right:0;bottom:0;z-index:36;height:var(--tbh);padding:0 18px var(--safe-b);background:#EA96A9;border-top:4px solid #B76577;border-radius:22px 22px 0 0;display:flex;justify-content:space-around;align-items:center}
+.tb button{width:64px;height:50px;border-radius:18px;display:grid;place-items:center}
+.tb button:active{background:#F6B3C2}
+.tb svg{fill:none;stroke:#B76577;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#me{background:#EA96A9;color:#7d2f42;z-index:31}
+.meb{max-width:520px;margin:0 auto;padding:calc(26px + var(--safe-t)) 22px 30px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.mename{font-size:30px;font-weight:700;color:#FFF7F8;-webkit-text-stroke:1.5px #B76577;paint-order:stroke fill;padding:4px 10px}
+.house{width:190px;height:142px;margin:6px 0 2px}
+.mehouse{font-size:24px;font-weight:700;color:#7d2f42;background:#FDEEF0;border:3px solid #B76577;border-radius:22px;padding:4px 20px;box-shadow:inset 0 -4px 0 #F6CBD3}
+.melbl{align-self:stretch;text-align:start;font-size:19px;font-weight:700;margin:24px 0 8px;color:#7d2f42}
+.mesym{align-self:stretch;display:flex;flex-wrap:wrap;gap:8px}
+.mesym .chip{background:#FDEEF0;border:3px solid #B76577;color:#8f4457;box-shadow:inset 0 -4px 0 #F6CBD3}
+.mesym .chip.add{border-style:dashed;background:transparent;font-size:22px;min-width:64px}
+.mefriends{align-self:stretch;margin-top:20px;height:54px;border-radius:27px;background:var(--yg);border:3px solid var(--dol);box-shadow:inset 0 -5px 0 var(--olive);color:#55550A;font-weight:700;font-size:19px}
+.melinks{align-self:stretch;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.melinks button{height:46px;border-radius:16px;border:2.5px solid #B76577;background:#F6B3C2;color:#7d2f42;font-weight:700;font-size:15.5px}
+.authbtns{position:absolute;left:0;right:0;top:66%;display:flex;justify-content:center;gap:12px;z-index:3}
+.authbtns button{height:44px;padding:0 20px;border-radius:22px;font-weight:700;font-size:16px;background:#FDEEF0;border:3px solid #B76577;color:#8f4457;box-shadow:inset 0 -4px 0 #F6CBD3}
+.authbtns button+button{background:var(--pb);border-color:var(--teal);color:#2f5a61;box-shadow:inset 0 -4px 0 var(--gb)}
+#auth{background:var(--yel);z-index:33}
+.aub{max-width:420px;margin:0 auto;padding:calc(30px + var(--safe-t)) 24px 30px;display:flex;flex-direction:column;align-items:stretch;gap:12px}
+.aub svg{align-self:center}
+.aub h2{margin:0;text-align:center;font-size:32px;color:#BBD6DA;-webkit-text-stroke:2px #588991;paint-order:stroke fill}
+.aurow{display:flex;flex-direction:column;gap:4px;font-weight:700;color:#6A5A1C}
+.aurow input{height:52px;border-radius:26px;border:3px solid var(--must);background:#FFFBEA;padding:0 18px;outline:none;font-weight:600;color:#5f5218}
+.aurow input:focus{border-color:var(--teal)}
+.aurem{display:flex;align-items:center;gap:10px;font-weight:600;color:#6A5A1C}
+.aurem input{width:24px;height:24px;accent-color:#6E6E0C}
+.auerr{min-height:20px;margin:0;color:#B76577;font-weight:700;text-align:center}
+.auGo{height:52px;font-size:19px}
+.aulink{color:#588991;font-weight:700;text-decoration:underline;padding:6px}
+#fr,#fp{background:#FDEEF0;color:#7d2f42;z-index:32}
+.pinkh{margin:0 0 14px;text-align:center;font-size:30px;color:#FFF7F8;-webkit-text-stroke:2px #B76577;paint-order:stroke fill}
+.frq{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 4px;border-bottom:2px dashed #F0B9C6;font-weight:600}
+.frbtns{display:flex;gap:8px;align-items:center}
+.mini.y{background:var(--yg);border-color:var(--dol);color:#55550A}
+.frnote{color:#B76577;font-weight:600;margin:4px 0;font-size:15px}
+#fr .mesym .chip{background:#fff}
+.tbbadge{position:absolute;top:2px;left:8px;min-width:20px;height:20px;border-radius:10px;background:#fff;color:#B76577;border:2px solid #B76577;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 4px}
+@media (prefers-reduced-motion:reduce){.ov,#sheet,#dlg,#toast{transition:none}#eat .edge i{animation:none}}
+@media (min-width:700px){.list{padding-inline:max(16px,calc(50% - 330px))}.band{padding-inline:max(14px,calc(50% - 330px))}#ed section,.rvb,.shb{max-width:680px;margin-inline:auto}}
+</style>
+</head>
+<body>
+<main id="app">
+
+<!-- ================= PANTRY ================= -->
+<section id="pantry" aria-label="המצרכים בבית">
+  <div class="band">
+    <div class="row">
+      <button class="addbtn" id="addItem" aria-label="הוספת מצרך">
+        <svg viewBox="0 0 60 56"><rect x="12" y="14" width="34" height="38" rx="9" fill="#588991" transform="translate(2,3)"/><rect x="12" y="14" width="34" height="38" rx="9" fill="#E0F2F4" stroke="#2f5a61" stroke-width="3"/><rect x="15" y="5" width="28" height="11" rx="4" fill="#EA96A9" stroke="#2f5a61" stroke-width="3"/><rect x="18" y="26" width="22" height="13" rx="4" fill="#FBE8A1" stroke="#BBA965" stroke-width="2.5"/><path d="M19 20 q0 -3 3 -3" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="47" cy="44" r="11" fill="#DEDD7B" stroke="#6E6E0C" stroke-width="3"/><path d="M47 38.5 v11 M41.5 44 h11" stroke="#55550A" stroke-width="3.2" stroke-linecap="round"/></svg>
+      </button>
+      <label class="search"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="#fff" stroke="#B76577" stroke-width="3"/><path d="M15 15 L20.5 20.5" stroke="#B76577" stroke-width="3.5" stroke-linecap="round"/></svg><input id="pq" type="search" placeholder="חיפוש מצרך..." autocomplete="off" enterkeyhint="search"></label>
+    </div>
+    <div class="hscroll chipsrow"><div class="grid2" id="pcats"></div></div>
+  </div>
+  <div class="meta"><span id="pcount"></span><span>לחיצה על המצב משנה אותו</span></div>
+  <div class="list"><div class="items" id="items"></div><div id="pempty"></div></div>
+</section>
+
+<!-- ================= HOME ================= -->
+<section id="home" aria-label="מסך הבית">
+<div class="syncnote hide" id="syncnote"></div>
+<div class="authbtns hide" id="authBtns"><button id="btnSignup">הרשמה</button><button id="btnLogin">התחברות</button></div>
+<svg viewBox="0 30 414 830" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" style="font-family:Fredoka;font-weight:700">
+<defs><path id="arc" d="M 26 716 Q 207 590 388 716"/></defs>
+<g id="goFridge" role="button" tabindex="0" aria-label="המקרר: המצרכים שיש בבית" class="pressable">
+<g transform="translate(-150.5,-22) scale(1.3)">
+  <ellipse cx="275" cy="404" rx="80" ry="10" fill="#E8C96E" opacity=".75"/>
+  <rect x="222" y="392" width="16" height="12" rx="4" fill="#A1B8C2" stroke="#588991" stroke-width="3"/>
+  <rect x="312" y="392" width="16" height="12" rx="4" fill="#A1B8C2" stroke="#588991" stroke-width="3"/>
+  <rect x="205" y="92" width="140" height="304" rx="26" fill="#E0F2F4" stroke="#588991" stroke-width="4.5"/>
+  <path d="M 320 96 Q 341 98 341 122 L 341 368 Q 341 392 320 392 Z" fill="#C0D5D9"/>
+  <rect x="205" y="92" width="140" height="304" rx="26" fill="none" stroke="#588991" stroke-width="4.5"/>
+  <path d="M 222 120 Q 222 106 236 105" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 222 220 L 222 134" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/>
+  <line x1="207" y1="186" x2="343" y2="186" stroke="#588991" stroke-width="4"/>
+  <line x1="209" y1="191" x2="341" y2="191" stroke="#C0D5D9" stroke-width="3"/>
+  <rect x="218" y="132" width="10" height="38" rx="5" fill="#A1B8C2" stroke="#588991" stroke-width="3"/>
+  <rect x="218" y="204" width="10" height="62" rx="5" fill="#A1B8C2" stroke="#588991" stroke-width="3"/>
+  <g transform="translate(300,128) rotate(18)"><ellipse rx="15" ry="11" fill="#E9E58F" stroke="#B3B26C" stroke-width="3"/><path d="M -15 0 l -4 -2 M 15 0 l 4 2" stroke="#B3B26C" stroke-width="3" stroke-linecap="round"/><path d="M -6 -4 q 4 -3 9 -2" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></g>
+  <g transform="translate(262,150) rotate(-12)"><path d="M 0 10 C -20 -4 -12 -18 0 -9 C 12 -18 20 -4 0 10 Z" fill="#D8B3CC" stroke="#9E7A92" stroke-width="3" stroke-linejoin="round"/></g>
+  <g transform="translate(304,330) rotate(6)"><rect x="-24" y="-20" width="48" height="58" rx="5" fill="#FFF6F7" stroke="#D9AEB8" stroke-width="2.5"/><line x1="-14" y1="0" x2="14" y2="0" stroke="#EA96A9" stroke-width="3" stroke-linecap="round"/><line x1="-14" y1="11" x2="10" y2="11" stroke="#EA96A9" stroke-width="3" stroke-linecap="round"/><line x1="-14" y1="22" x2="6" y2="22" stroke="#EA96A9" stroke-width="3" stroke-linecap="round"/><circle cx="0" cy="-19" r="7.5" fill="#638890" stroke="#3F646B" stroke-width="2.5"/><circle cx="-2" cy="-21" r="2" fill="#BFD5D9"/></g>
+  <g transform="translate(284,234) rotate(-8)"><rect x="-46" y="-23" width="92" height="46" rx="23" fill="#B76577" transform="translate(2,4)"/><rect x="-46" y="-23" width="92" height="46" rx="23" fill="#EA96A9" stroke="#B76577" stroke-width="3.5"/><path d="M -34 -10 Q -30 -16 -22 -16" stroke="#FFDDE4" stroke-width="4" fill="none" stroke-linecap="round"/><text x="0" y="8" text-anchor="middle" font-size="23" fill="#FFF7F8" stroke="#B76577" stroke-width="5" paint-order="stroke" stroke-linejoin="round">מה יש?</text></g>
+</g></g>
+<g id="goShop" role="button" tabindex="0" aria-label="שקית: רשימת קניות" class="pressable">
+<g transform="translate(-16,132)">
+  <ellipse cx="124" cy="404" rx="68" ry="9" fill="#E8C96E" opacity=".75"/>
+  <g transform="translate(96,230) rotate(-22)"><rect x="-13" y="-62" width="26" height="90" rx="13" fill="#E3B969" stroke="#A9803F" stroke-width="3.5"/><path d="M -6 -44 l 10 -6 M -6 -28 l 10 -6 M -6 -12 l 10 -6" stroke="#A9803F" stroke-width="3" stroke-linecap="round"/></g>
+  <g transform="translate(158,248)"><path d="M 0 30 C -14 6 -10 -18 4 -32 C 14 -12 12 10 0 30 Z" fill="#B3B26C" stroke="#7E7D33" stroke-width="3" stroke-linejoin="round"/><path d="M 0 28 L 3 -20" stroke="#7E7D33" stroke-width="2.2"/><path d="M 4 30 C 16 10 30 0 40 -6 C 38 14 24 26 4 30 Z" fill="#C9C77A" stroke="#7E7D33" stroke-width="3" stroke-linejoin="round"/></g>
+  <g transform="translate(126,248) rotate(10)"><text x="0" y="0" text-anchor="middle" font-size="128" fill="#6E6E0C" stroke="#6E6E0C" stroke-width="22" stroke-linejoin="round" transform="translate(2,5)">?</text><text x="0" y="0" text-anchor="middle" font-size="128" fill="#DEDD7B" stroke="#DEDD7B" stroke-width="20" stroke-linejoin="round">?</text><text x="0" y="0" text-anchor="middle" font-size="128" fill="#F891A9" stroke="#B76577" stroke-width="5" paint-order="stroke" stroke-linejoin="round">?</text><path d="M -22 -78 Q -14 -90 2 -90" stroke="#FFD3DC" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="-8" cy="-14" r="3.5" fill="#FFD3DC"/></g>
+  <path d="M 70 262 L 178 262 L 186 398 L 62 398 Z" fill="#D9B184" stroke="#7E5A3A" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M 160 266 L 176 266 L 183 394 L 166 394 Z" fill="#C29767"/>
+  <path d="M 70 262 L 178 262 L 186 398 L 62 398 Z" fill="none" stroke="#7E5A3A" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M 68 262 l 9 -14 l 9 14 l 9 -14 l 9 14 l 9 -14 l 9 14 l 9 -14 l 9 14 l 9 -14 l 9 14 l 9 -14 l 3 14" fill="#E6C49B" stroke="#7E5A3A" stroke-width="4" stroke-linejoin="round"/>
+  <line x1="70" y1="276" x2="179" y2="276" stroke="#B48A5C" stroke-width="2.5"/>
+  <path d="M 92 290 L 88 380 M 140 300 L 144 372" stroke="#B48A5C" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>
+  <g transform="translate(122,334) rotate(-5)"><circle r="36" fill="#F2DDC0" stroke="#7E5A3A" stroke-width="3.5"/><circle r="29" fill="none" stroke="#B48A5C" stroke-width="2" stroke-dasharray="4 4"/><text y="-2" text-anchor="middle" font-size="16" fill="#6B4A2E">רשימת</text><text y="16" text-anchor="middle" font-size="16" fill="#6B4A2E">קניות</text></g>
+  <g id="shopBadge" class="hide" transform="translate(178,300)"><circle r="17" fill="#EA96A9" stroke="#B76577" stroke-width="3"/><text id="shopN" y="6" text-anchor="middle" font-size="17" fill="#fff">0</text></g>
+</g></g>
+<g stroke-linecap="round" pointer-events="none">
+  <g transform="translate(40,590)" stroke="#EA96A9" stroke-width="4"><path d="M0 -9 V9 M-9 0 H9"/></g>
+  <g transform="translate(362,420)" stroke="#A1B8C2" stroke-width="4"><path d="M0 -8 V8 M-8 0 H8"/></g>
+  <g transform="translate(330,470)" stroke="#B3B26C" stroke-width="3.5"><path d="M0 -6 V6 M-6 0 H6"/></g>
+  <circle cx="356" cy="300" r="6" fill="#F9DCDF" stroke="#EA96A9" stroke-width="2.5"/>
+  <circle cx="372" cy="580" r="5" fill="#E3F1F4" stroke="#A1B8C2" stroke-width="2.5"/>
+  <circle cx="370" cy="190" r="5" fill="#F9DCDF" stroke="#EA96A9" stroke-width="2.5"/>
+  <circle cx="40" cy="150" r="6" fill="#E3F1F4" stroke="#A1B8C2" stroke-width="2.5"/>
+  <g transform="translate(36,250)" stroke="#D8B3CC" stroke-width="3.5"><path d="M0 -6 V6 M-6 0 H6"/></g>
+</g>
+<g id="goEat" role="button" tabindex="0" aria-label="מה יש לאכול?" class="pressable">
+  <ellipse cx="207" cy="772" rx="140" ry="54" fill="#A1B8C2" opacity=".55" transform="translate(0,8)"/>
+  <ellipse cx="207" cy="772" rx="140" ry="54" fill="#E0F2F4" stroke="#588991" stroke-width="4"/>
+  <ellipse cx="207" cy="768" rx="104" ry="36" fill="none" stroke="#BBD6DA" stroke-width="4"/>
+  <path d="M 100 752 Q 110 734 140 726" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <g id="at0" font-size="50" fill="#6E6E0C" stroke="#6E6E0C" stroke-width="26" stroke-linejoin="round" transform="translate(2,5)"></g>
+  <text x="207" y="776" text-anchor="middle" font-size="150" fill="#6E6E0C" stroke="#6E6E0C" stroke-width="22" stroke-linejoin="round" transform="translate(2,5)">?</text>
+  <g id="at1" font-size="50" fill="#DEDD7B" stroke="#DEDD7B" stroke-width="22" stroke-linejoin="round"></g>
+  <text x="207" y="776" text-anchor="middle" font-size="150" fill="#DEDD7B" stroke="#DEDD7B" stroke-width="20" stroke-linejoin="round">?</text>
+  <g id="at2" font-size="50" fill="#BBD6DA" stroke="#588991" stroke-width="5" paint-order="stroke" stroke-linejoin="round"></g>
+  <text x="207" y="776" text-anchor="middle" font-size="150" fill="#F891A9" stroke="#B76577" stroke-width="6" paint-order="stroke" stroke-linejoin="round">?</text>
+  <path d="M 184 686 Q 192 674 208 672" stroke="#FFD3DC" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <circle cx="196" cy="751" r="4" fill="#FFD3DC"/>
+</g>
+</svg>
+</section>
+
+<!-- ================= BUBBLES ================= -->
+<section id="eat" aria-label="מהיר וקל">
+  <h1>מהיר וקל</h1>
+  <div id="stage"></div>
+  <div id="eatEmpty" class="hide"></div>
+  <div id="bubMenu" class="hide"></div>
+  <div class="edge bo">למתכונים<i>⌄</i></div>
+</section>
+
+<!-- ================= RECIPES ================= -->
+<section id="recipes" aria-label="מתכונים">
+  <div class="band">
+    <div class="row">
+      <button class="addbtn" id="addRecipe" aria-label="הוספת מתכון">
+        <svg viewBox="0 0 60 56"><rect x="9" y="6" width="40" height="46" rx="8" fill="#B76577" transform="translate(2,3)"/><rect x="9" y="6" width="40" height="46" rx="8" fill="#FBE8A1" stroke="#7d2f42" stroke-width="3"/><rect x="9" y="6" width="10" height="46" rx="5" fill="#BBA965" stroke="#7d2f42" stroke-width="3"/><path d="M27 20 h14 M27 28 h10" stroke="#BBA965" stroke-width="3" stroke-linecap="round"/><path d="M30 38 q4 -5 8 0" stroke="#EA96A9" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="47" cy="44" r="11" fill="#DEDD7B" stroke="#6E6E0C" stroke-width="3"/><path d="M47 38.5 v11 M41.5 44 h11" stroke="#55550A" stroke-width="3.2" stroke-linecap="round"/></svg>
+      </button>
+      <label class="search"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="#fff" stroke="#588991" stroke-width="3"/><path d="M15 15 L20.5 20.5" stroke="#588991" stroke-width="3.5" stroke-linecap="round"/></svg><input id="rq" type="search" placeholder="חיפוש מתכון או מצרך..." autocomplete="off" enterkeyhint="search"></label>
+    </div>
+    <div id="rcats"></div>
+  </div>
+  <div class="meta"><span id="rcount"></span><button id="rmode"></button></div>
+  <div class="list"><div class="cards" id="cards"></div><div id="rempty"></div></div>
+</section>
+</main>
+
+<!-- ================= ADD / EDIT RECIPE ================= -->
+<div class="ov" id="ed" role="dialog" aria-label="מתכון">
+  <div class="bar"><button class="back" data-close="ed" aria-label="חזרה">›</button><h2 id="edTitle">מתכון חדש</h2><button class="save" id="edSave">שמירה</button></div>
+  <section><input class="uline" id="edName" placeholder="שם המתכון" maxlength="80" autocomplete="off"></section>
+  <section><label class="photo"><div class="plate" id="edPlate"></div><span id="edPhotoLbl">הוספת תמונה</span><input type="file" id="edFile" accept="image/*" class="hide"></label></section>
+  <section><div class="lbl">זמן הכנה</div><div class="timerow"><input id="edTime" type="number" inputmode="numeric" min="0" max="999" placeholder="0"><span>דקות</span><span id="edTq"></span></div></section>
+  <section><div class="lbl">קטגוריות <small>החליקי לעוד ←</small></div><div class="catwrap"><div class="hscroll"><div class="grid2" id="edCats"></div></div></div></section>
+  <section><div class="lbl">מצרכים</div><div id="edIngs"></div><button class="addrow" id="edAddIng"><span class="pb">+</span>הוספת מצרך</button></section>
+  <section><div class="lbl">הוראות</div><textarea class="lined" id="edSteps" rows="4" placeholder="איך מכינים..."></textarea></section>
+  <section><div class="lbl">הערות</div><textarea class="lined" id="edNotes" rows="2" placeholder="טיפים, שינויים, מה לשים לב..."></textarea></section>
+  <section><div class="lbl">דירוג</div><div class="stars" id="edStars"></div></section>
+  <section><div class="lbl">מי אוהב</div><div class="who" id="edWho"></div></section>
+  <section><button class="danger hide" id="edDel">מחיקת המתכון</button></section>
+  <div class="edfoot"></div>
+</div>
+
+<!-- ================= RECIPE VIEW ================= -->
+<div class="ov" id="rv" role="dialog" aria-label="מתכון">
+  <div class="bar"><button class="back" data-close="rv" aria-label="חזרה">›</button><span style="flex:1"></span><button class="edit" id="rvEdit">עריכה</button></div>
+  <div class="rvb" id="rvBody"></div>
+</div>
+
+<!-- ================= ME / HOUSE ================= -->
+<div class="ov" id="me" role="dialog" aria-label="הבית שלי">
+  <div class="meb">
+    <button class="mename" id="meName"></button>
+    <svg class="house" viewBox="0 0 200 150" aria-hidden="true"><ellipse cx="100" cy="140" rx="80" ry="7" fill="#B76577" opacity=".35"/><path d="M40 72 L100 22 L160 72" fill="none" stroke="#7d2f42" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="M52 66 V136 H148 V66 L100 28 Z" fill="#FBE8A1" stroke="#7d2f42" stroke-width="4.5" stroke-linejoin="round"/><path d="M60 64 L100 32 L140 64" fill="#F891A9" stroke="#7d2f42" stroke-width="4.5" stroke-linejoin="round"/><rect x="88" y="96" width="24" height="40" rx="11" fill="#E0F2F4" stroke="#7d2f42" stroke-width="4"/><circle cx="106" cy="117" r="2.5" fill="#7d2f42"/><rect x="62" y="84" width="20" height="20" rx="5" fill="#E0F2F4" stroke="#7d2f42" stroke-width="4"/><rect x="118" y="84" width="20" height="20" rx="5" fill="#E0F2F4" stroke="#7d2f42" stroke-width="4"/><rect x="128" y="34" width="12" height="22" rx="3" fill="#D8B3CC" stroke="#7d2f42" stroke-width="4"/><path d="M100 50 c-6 -6 -12 0 0 8 c12 -8 6 -14 0 -8z" fill="#fff" stroke="#7d2f42" stroke-width="2.5"/></svg>
+    <button class="mehouse" id="meHouse"></button>
+    <div class="melbl">סימביונטים</div>
+    <div class="mesym" id="meSym"></div>
+    <button class="mefriends" id="meFriends">חברים</button>
+    <button class="mefriends hide" id="meLogin">הרשמה / התחברות</button>
+    <div class="melbl">קיצורי דרך</div>
+    <div class="melinks">
+      <button data-go="pantry">המצרכים בבית</button><button data-go="shop">רשימת קניות</button>
+      <button data-go="eat">מהיר וקל</button><button data-go="recipes">מתכונים</button>
+      <button data-go="newItem">+ מצרך חדש</button><button data-go="newRecipe">+ מתכון חדש</button>
+    </div>
+    <button class="danger hide" id="meOut" style="color:#7d2f42">התנתקות</button>
+  </div>
+</div>
+
+<!-- ================= AUTH ================= -->
+<div class="ov" id="auth" role="dialog" aria-label="התחברות">
+  <form class="aub" id="auForm" novalidate>
+    <svg viewBox="0 0 200 120" width="170" aria-hidden="true"><ellipse cx="100" cy="86" rx="88" ry="30" fill="#A1B8C2" opacity=".5" transform="translate(0,5)"/><ellipse cx="100" cy="86" rx="88" ry="30" fill="#E0F2F4" stroke="#588991" stroke-width="4"/><ellipse cx="100" cy="84" rx="64" ry="20" fill="none" stroke="#BBD6DA" stroke-width="4"/><text x="100" y="92" text-anchor="middle" font-size="110" font-family="Fredoka" font-weight="700" fill="#F891A9" stroke="#DEDD7B" stroke-width="14" paint-order="stroke" stroke-linejoin="round">?</text></svg>
+    <h2 id="auTitle">התחברות</h2>
+    <label class="aurow hide" id="auUserRow"><span>שם משתמש</span><input id="auUser" autocomplete="username" maxlength="20" placeholder="איך יקראו לך באפליקציה"></label>
+    <label class="aurow"><span>מייל</span><input id="auEmail" type="email" autocomplete="email" inputmode="email" dir="ltr"></label>
+    <label class="aurow"><span>סיסמה</span><input id="auPass" type="password" autocomplete="current-password" dir="ltr"></label>
+    <label class="aurem"><input type="checkbox" id="auRem" checked><span>לזכור אותי במכשיר הזה</span></label>
+    <p class="auerr" id="auErr" role="alert"></p>
+    <button class="save auGo" id="auGo" type="submit">התחברות</button>
+    <button type="button" class="aulink" id="auSwitch"></button>
+    <button type="button" class="aulink" id="auForgot">שכחתי סיסמה</button>
+  </form>
+</div>
+
+<!-- ================= FRIENDS ================= -->
+<div class="ov" id="fr" role="dialog" aria-label="חברים">
+  <div class="meb" style="align-items:stretch;text-align:start">
+    <h2 class="pinkh">חברים</h2>
+    <form class="shadd" id="frForm"><input id="frIn" placeholder="חיפוש לפי שם משתמש..." autocomplete="off" enterkeyhint="send"><button class="mini y" style="height:48px;padding:0 16px;white-space:nowrap;flex:none">שליחה</button></form>
+    <div id="frBody"></div>
+  </div>
+</div>
+<div class="ov" id="fp" role="dialog" aria-label="חבר">
+  <div class="meb" style="align-items:stretch">
+    <h2 class="pinkh" id="fpName"></h2>
+    <div class="frbtns" style="justify-content:center"><button class="mefriends" id="fpSym" style="margin:0;flex:1">סימביונט?</button><button class="mini" id="fpDel">הסרת חבר</button></div>
+    <div class="melbl">המתכונים שלו/ה</div>
+    <div class="cards" id="fpList"></div>
+  </div>
+</div>
+
+<!-- ================= SHOPPING LIST ================= -->
+<div class="ov" id="shop" role="dialog" aria-label="רשימת קניות">
+  <div class="bar"><button class="copy" id="shCopy"><svg width="20" height="20" viewBox="0 0 24 24" style="vertical-align:-4px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg> ייצוא</button><h2>רשימת קניות</h2><span style="width:96px;flex:none"></span></div>
+  <div class="shb">
+    <form class="shadd" id="shForm"><input id="shIn" placeholder="להוסיף משהו לרשימה..." autocomplete="off" enterkeyhint="done"><button class="pb" aria-label="הוספה">+</button></form>
+    <div id="shList"></div>
+  </div>
+</div>
+
+<!-- ================= ITEM SHEET ================= -->
+<div class="scrim" id="scrim"></div>
+<div id="sheet" role="dialog" aria-label="מצרך">
+  <h3 id="shTitle">מצרך חדש</h3>
+  <input class="txtin" id="itName" placeholder="שם המצרך" maxlength="60" autocomplete="off">
+  <div class="fld"><span>כמה יש?</span><div class="lvrow" id="itLv"></div></div>
+  <div class="fld"><span>קטגוריה</span><div class="wrap" id="itCats"></div></div>
+  <div class="fld"><span>תאריך תפוגה (לא חובה)</span><div class="daterow"><input type="date" id="itExp"><button class="ghost" id="itExpClr" type="button">בלי</button></div></div>
+  <div class="sheetbtns"><button class="ghost hide" id="itDel">מחיקה</button><button class="save" id="itSave">שמירה</button></div>
+</div>
+
+<div id="dlg" role="dialog" aria-modal="true"><p id="dlgQ"></p><input id="dlgIn" maxlength="40" autocomplete="off"><div class="btns"><button class="y" id="dlgY">אישור</button><button class="n" id="dlgN">ביטול</button></div></div>
+<nav class="tb" aria-label="סרגל כלים">
+  <button id="tbBack" aria-label="חזרה למסך הקודם"><svg width="32" height="32" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  <button id="tbHome" aria-label="מסך הבית"><svg width="32" height="32" viewBox="0 0 24 24"><path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M6 10v9.5h12V10"/><path d="M10 19.5v-5h4v5"/></svg></button>
+  <button id="tbMore" aria-label="עוד" style="position:relative"><span class="tbbadge hide" id="tbBadge"></span><svg width="32" height="32" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></button>
+</nav>
+<div id="toast" role="status"><span id="toastT"></span><button id="toastB" class="hide"></button></div>
+
+<script type="module" src="app.js"></script>
+
+</body>
+</html>

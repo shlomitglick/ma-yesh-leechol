@@ -1,0 +1,70 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function houseDoc(h) { return get(/databases/$(database)/documents/houses/$(h)); }
+    function inHouse(h) { return signedIn() && me() in houseDoc(h).data.members; }
+    function isFriendOf(owner) {
+      return get(/databases/$(database)/documents/users/$(owner)/friends/$(me())).data.status == 'friend';
+    }
+
+    // usernames are unique: a name can be claimed once, never taken over
+    match /usernames/{name} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == me();
+      allow delete: if signedIn() && resource.data.uid == me();
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && me() == uid;
+      allow update: if signedIn() && me() == uid
+        && request.resource.data.username == resource.data.username
+        && (request.resource.data.houseId == resource.data.houseId
+            || me() in getAfter(/databases/$(database)/documents/houses/$(request.resource.data.houseId)).data.members);
+
+      // friends list: each side keeps a copy, the other side may only
+      // send a request, accept one, or ask/answer the symbiont question
+      match /friends/{other} {
+        allow read: if signedIn() && (me() == uid || me() == other);
+        allow create: if signedIn() && (me() == uid
+          || (me() == other && request.resource.data.status == 'in'
+              && request.resource.data.keys().hasOnly(['status', 'at'])));
+        allow update: if signedIn() && (me() == uid
+          || (me() == other && resource.data.status == 'out' && request.resource.data.status == 'friend'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']))
+          || (me() == other && resource.data.status == 'friend'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sym'])));
+        allow delete: if signedIn() && (me() == uid || me() == other);
+      }
+    }
+
+    match /houses/{h} {
+      allow read: if signedIn() && (me() in resource.data.members || me() in resource.data.get('invited', []));
+      allow create: if signedIn() && request.resource.data.members == [me()];
+      allow update: if signedIn() && (
+        me() in resource.data.members
+        || (me() in resource.data.get('invited', [])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'invited'])
+            && request.resource.data.members.hasAll(resource.data.members)
+            && request.resource.data.members.removeAll(resource.data.members).hasOnly([me()])));
+
+      match /items/{id} {
+        allow read, write: if inHouse(h);
+      }
+    }
+
+    match /recipes/{id} {
+      allow read: if signedIn() && (
+        resource.data.owner == me()
+        || inHouse(resource.data.houseId)
+        || (resource.data.private == false && isFriendOf(resource.data.owner)));
+      allow create: if signedIn() && request.resource.data.owner == me() && inHouse(request.resource.data.houseId);
+      allow update: if signedIn()
+        && (resource.data.owner == me() || inHouse(resource.data.houseId))
+        && request.resource.data.owner == resource.data.owner;
+      allow delete: if signedIn() && (resource.data.owner == me() || inHouse(resource.data.houseId));
+    }
+  }
+}
