@@ -30,7 +30,7 @@ const cnt=it=>Math.max(0,Math.floor(+it.n||0));
 const avail=it=>(isCnt(it)?cnt(it)>0:it.level!=='out')&&!isExp(it);
 const BUY=[['out','רק כשנגמר'],['little','כשנשאר קצת'],['half','כשנשאר חצי'],['closed','כשאין סגור']];
 const LRANK={closed:0,lots:1,half:2,little:3,out:4},BRANK={closed:1,half:2,little:3,out:4};
-const needBuy=it=>isExp(it)||(isCnt(it)?cnt(it)<=Math.max(0,+it.min||0):(LRANK[it.level]??1)>=(BRANK[it.buy]||4));
+const needBuy=it=>!it.skip&&isExp(it)||!it.skip&&(isCnt(it)?cnt(it)<=Math.max(0,+it.min||0):(LRANK[it.level]??1)>=(BRANK[it.buy]||4));
 /* level used for colours: count items map their number to a level */
 const lvOf=it=>{if(!it||isExp(it))return'out';if(isCnt(it)){const n=cnt(it),m=Math.max(0,+it.min||0);return n<=0?'out':n<=m?'little':'lots'}return LVT[it.level]?it.level:'lots'};
 const stateTxt=it=>isCnt(it)?(cnt(it)?`יש ${cnt(it)}`:'נגמר'):LVT[lvOf(it)];
@@ -60,7 +60,7 @@ function needLogin(){toast('צריך להתחבר קודם','התחברות',()=
 function ready(){if(!ME||!ME.houseId){needLogin();return false}return true}
 const clean=o=>JSON.parse(JSON.stringify(o));
 function put(coll,id,obj){if(!ready())return;const {id:_,...body}=obj;body.updated=Date.now();
-  if(coll==='items'){S.items[id]={...body,id};setDoc(doc(fdb,'houses',ME.houseId,'items',id),clean(body)).catch(dbErr)}
+  if(coll==='items'){const pv=S.items[id];if(body.skip&&pv&&pv.skip&&(isCnt(body)?cnt(body)>cnt(pv):(LRANK[body.level]??1)<(LRANK[pv.level]??1)))body.skip=false;S.items[id]={...body,id};setDoc(doc(fdb,'houses',ME.houseId,'items',id),clean(body)).catch(dbErr)}
   else{const prev=S.recipes[id];body.owner=(prev&&prev.owner)||ME.uid;body.houseId=ME.houseId;body.private=arr(body.cats).includes(PRIV);S.recipes[id]={...body,id};setDoc(doc(fdb,'recipes',id),clean(body)).catch(dbErr)}
   renderAll()}
 function del(coll,id){if(!ready())return;delete S[coll][id];(coll==='items'?deleteDoc(doc(fdb,'houses',ME.houseId,'items',id)):deleteDoc(doc(fdb,'recipes',id))).catch(dbErr);renderAll()}
@@ -248,16 +248,18 @@ function shopItems(){return Object.values(S.items).filter(needBuy)}
 function renderShop(){
   const list=shopItems();const groups={};
   for(const it of list){const g=it.cat||'שונות';(groups[g]=groups[g]||[]).push(it)}
-  $('#shList').innerHTML=list.length?Object.keys(groups).sort((a,b)=>a.localeCompare(b,'he')).map(g=>`<div class="shgroup">${esc(g)}</div>`+groups[g].sort((a,b)=>String(a.name).localeCompare(String(b.name),'he')).map(it=>`<button class="shi" data-id="${esc(it.id)}"><span class="ck">✓</span>${esc(it.name)}<span class="why">${isExp(it)&&avail({...it,exp:''})?'פג תוקף':avail(it)?esc(stateTxt(it)):''}</span></button>`).join('')).join('')+'<p style="text-align:center;color:#9a7650;font-size:14px;margin-top:18px">לחיצה על פריט מסמנת שקנית אותו, והוא חוזר למקרר כ"יש סגור" (או שואלת כמה קנית)</p>'
+  $('#shList').innerHTML=list.length?Object.keys(groups).sort((a,b)=>a.localeCompare(b,'he')).map(g=>`<div class="shgroup">${esc(g)}</div>`+groups[g].sort((a,b)=>String(a.name).localeCompare(String(b.name),'he')).map(it=>`<div class="shrow"><button class="shi" data-id="${esc(it.id)}"><span class="ck">✓</span>${esc(it.name)}<span class="why">${isExp(it)&&avail({...it,exp:''})?'פג תוקף':avail(it)?esc(stateTxt(it)):''}</span></button><button class="shskip" data-skip="${esc(it.id)}" aria-label="לא צריך לקנות את ${esc(it.name)}">לא צריך</button></div>`).join('')).join('')+'<p style="text-align:center;color:#9a7650;font-size:14px;margin-top:18px">לחיצה על פריט מסמנת שקנית אותו, והוא חוזר למקרר כ"יש סגור" (או שואלת כמה קנית)</p>'
   :'<div class="empty"><b>אין מה לקנות 🎉</b>כשמצרך מסומן "נגמר" או שעבר התאריך שלו, הוא יופיע כאן לבד</div>';
   const n=list.length;$('#shopBadge').classList.toggle('hide',!n);$('#shopN').textContent=n>99?'99+':n}
-$('#shList').onclick=async e=>{const b=e.target.closest('.shi');if(!b)return;const it=S.items[b.dataset.id];if(!it)return;
+$('#shList').onclick=async e=>{const sk=e.target.closest('[data-skip]');if(sk){const it=S.items[sk.dataset.skip];if(!it)return;
+    put('items',it.id,{...it,skip:true});toast(`"${it.name}" ירד מהרשימה`,'ביטול',()=>put('items',it.id,it));return}
+  const b=e.target.closest('.shi');if(!b)return;const it=S.items[b.dataset.id];if(!it)return;
   if(isCnt(it)){const v=await dialog(`כמה ${it.name} קנית?`,true,'שמירה',{num:true,val:String(Math.max(1,(+it.min||0)+1-cnt(it)))});const k=parseInt(v,10);if(!(k>0))return;
     put('items',it.id,{...it,n:(isExp(it)?0:cnt(it))+k,exp:''});toast(`"${it.name}": יש ${(isExp(it)?0:cnt(it))+k}`,'ביטול',()=>put('items',it.id,it));return}
   put('items',it.id,{...it,level:'closed',exp:''});toast(`"${it.name}" נקנה`,'ביטול',()=>put('items',it.id,it))};
 $('#shForm').onsubmit=e=>{e.preventDefault();const name=$('#shIn').value.trim();if(!name)return;
   const ex=Object.values(S.items).find(x=>norm(x.name)===norm(name));
-  if(ex)put('items',ex.id,isCnt(ex)?{...ex,n:0}:{...ex,level:'out'});else put('items',uid('i'),{name,cat:'',level:'out',exp:''});
+  if(ex)put('items',ex.id,isCnt(ex)?{...ex,n:0,skip:false}:{...ex,level:'out',skip:false});else put('items',uid('i'),{name,cat:'',level:'out',exp:''});
   $('#shIn').value=''};
 $('#shCopy').onclick=()=>{const t='🛒 רשימת קניות:\n'+shopItems().map(i=>'• '+i.name).join('\n');shareText(t,'הרשימה הועתקה, אפשר להדביק בוואטסאפ')};
 
@@ -370,7 +372,8 @@ function renderView(){const own=!!S.recipes[viewId];const r=S.recipes[viewId]||F
     const l=e.target.closest('[data-lv]');if(!l||!ui.amt||!ready())return;const it=findItem(ui.amt),lv=l.dataset.lv;
     if(it)put('items',it.id,{...it,level:lv,...(lv!=='out'&&isExp(it)?{exp:''}:{})});else put('items',uid('i'),{name:ui.amt,cat:'',level:lv,exp:''});
     toast(`${ui.amt}: ${LVT[lv]}`);ui.amt='';renderView()};
-  const mb=$('#rvMiss');if(mb)mb.onclick=()=>{let n=0;for(const i of miss){if(findItem(i.name))continue;
+  const mb=$('#rvMiss');if(mb)mb.onclick=()=>{if(!ready())return;let n=0;for(const i of miss){const it=findItem(i.name);
+      if(it){if(!needBuy(it)){put('items',it.id,{...it,skip:false});n++}continue}
       put('items',uid('i'),{name:i.name.trim(),cat:'',level:'out',exp:''});n++}
     toast(n?`נוספו ${n} לרשימת הקניות`:'הם כבר ברשימת הקניות')}}
 $('#rvEdit').onclick=()=>{if(!viewId)return;if(S.recipes[viewId])return openEditor(S.recipes[viewId]);const r=FOREIGN[viewId];if(!r||!ready())return;
