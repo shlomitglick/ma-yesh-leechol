@@ -152,6 +152,15 @@ input,textarea{font:inherit;font-size:16px;color:inherit}
 /* add recipe */
 #ed{background:var(--or);color:var(--brown);z-index:35}
 #rv{z-index:34}
+.stepper{display:flex;align-items:center;gap:12px}
+.stepper button{width:48px;height:48px;border-radius:50%;border:3px solid var(--teal);background:#fff;font-size:26px;font-weight:700;color:#2f5a61;line-height:1}
+.stepper b{min-width:44px;text-align:center;font-size:26px}
+.rvamt .stepper button{border-color:#C9B25E;color:#5f5218}
+#itMode .chip,#itBuy .chip{height:40px;font-size:15px}
+.cntbox{display:flex;align-items:center;gap:6px}
+.cntbox .cb{width:32px;height:32px;border-radius:50%;border:2.5px solid var(--teal);background:#fff;font-weight:700;font-size:19px;color:#2f5a61;line-height:1;padding:0}
+.cntbox .cntv{min-width:36px;display:inline-flex;align-items:center;justify-content:center}
+
 .rvamt{margin-top:18px;padding-top:14px;border-top:3px dashed #F0E2A6}
 .amtnote{margin:-4px 0 10px;font-size:14px;opacity:.75}
 .ingc{height:auto;min-height:40px;padding:5px 14px;border:3px solid;flex-direction:column;gap:0;line-height:1.15;font-size:15.5px}
@@ -530,7 +539,11 @@ input,textarea{font:inherit;font-size:16px;color:inherit}
 <div id="sheet" role="dialog" aria-label="מצרך">
   <h3 id="shTitle">מצרך חדש</h3>
   <input class="txtin" id="itName" placeholder="שם המצרך" maxlength="60" autocomplete="off">
-  <div class="fld"><span>כמה יש?</span><div class="lvrow" id="itLv"></div></div>
+  <div class="fld"><span>איך סופרים?</span><div class="wrap" id="itMode"></div></div>
+  <div class="fld" id="itLvF"><span>כמה יש?</span><div class="lvrow" id="itLv"></div></div>
+  <div class="fld" id="itBuyF"><span>מתי להכניס לרשימת הקניות?</span><div class="wrap" id="itBuy"></div></div>
+  <div id="itCntF" class="hide"><div class="fld"><span>כמה יש?</span><div class="stepper"><button type="button" data-st="n:1">+</button><b id="itN">0</b><button type="button" data-st="n:-1">−</button></div></div>
+  <div class="fld"><span>לקנות כשנשארו (או פחות)</span><div class="stepper"><button type="button" data-st="min:1">+</button><b id="itMin">0</b><button type="button" data-st="min:-1">−</button></div></div></div>
   <div class="fld"><span>קטגוריה</span><div class="wrap" id="itCats"></div></div>
   <div class="fld"><span>תאריך תפוגה (לא חובה)</span><div class="daterow"><input type="date" id="itExp"><button class="ghost" id="itExpClr" type="button">בלי</button></div></div>
   <div class="sheetbtns"><button class="ghost hide" id="itDel">מחיקה</button><button class="save" id="itSave">שמירה</button></div>

@@ -25,7 +25,15 @@ const dayDiff=s=>{const [y,m,d]=s.split('-').map(Number);const a=new Date(y,m-1,
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const norm=s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase();
 const isExp=it=>!!it.exp&&it.exp<today();
-const avail=it=>it.level!=='out'&&!isExp(it);
+const isCnt=it=>!!it&&it.unit==='count';
+const cnt=it=>Math.max(0,Math.floor(+it.n||0));
+const avail=it=>(isCnt(it)?cnt(it)>0:it.level!=='out')&&!isExp(it);
+const BUY=[['out','רק כשנגמר'],['little','כשנשאר קצת'],['half','כשנשאר חצי'],['closed','כשאין סגור']];
+const LRANK={closed:0,lots:1,half:2,little:3,out:4},BRANK={closed:1,half:2,little:3,out:4};
+const needBuy=it=>isExp(it)||(isCnt(it)?cnt(it)<=Math.max(0,+it.min||0):(LRANK[it.level]??1)>=(BRANK[it.buy]||4));
+/* level used for colours: count items map their number to a level */
+const lvOf=it=>{if(!it||isExp(it))return'out';if(isCnt(it)){const n=cnt(it),m=Math.max(0,+it.min||0);return n<=0?'out':n<=m?'little':'lots'}return LVT[it.level]?it.level:'lots'};
+const stateTxt=it=>isCnt(it)?(cnt(it)?`יש ${cnt(it)}`:'נגמר'):LVT[lvOf(it)];
 const arr=v=>Array.isArray(v)?v:[];
 const fmtTime=m=>{m=+m;if(!m)return '';if(m<60)return m+' דק׳';const h=Math.floor(m/60),r=m%60;if(!r)return h===1?'שעה':h===2?'שעתיים':h+' שעות';return h+':'+pad(r)+' ש׳'};
 const photoSrc=p=>{if(!p)return '';if(p.asset&&/^[\w.~:@+-]+$/.test(p.asset))return '/_blob/'+p.asset;if(typeof p.data==='string'&&p.data.startsWith('data:image/'))return p.data;return ''};
@@ -40,7 +48,7 @@ function missingOf(r){return arr(r.ings).filter(i=>norm(i.name)).filter(i=>{cons
 /* ---------- toast & dialogs ---------- */
 let tt;
 function toast(msg,btn,fn){$('#toastT').textContent=msg;const b=$('#toastB');b.classList.toggle('hide',!btn);b.textContent=btn||'';b.onclick=()=>{fn&&fn();$('#toast').classList.remove('open')};$('#toast').classList.add('open');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('open'),btn?5000:2600)}
-function dialog(q,withInput,yes){return new Promise(res=>{const d=$('#dlg'),inp=$('#dlgIn');$('#dlgQ').textContent=q;inp.value='';inp.classList.toggle('hide',!withInput);$('#dlgY').textContent=yes||'אישור';d.classList.add('open');$('#scrim').classList.add('open');$('#scrim').dataset.dlg='1';if(withInput)setTimeout(()=>inp.focus(),50);
+function dialog(q,withInput,yes,o={}){return new Promise(res=>{const d=$('#dlg'),inp=$('#dlgIn');$('#dlgQ').textContent=q;inp.value=o.val||'';inp.inputMode=o.num?'numeric':'text';inp.classList.toggle('hide',!withInput);$('#dlgY').textContent=yes||'אישור';d.classList.add('open');$('#scrim').classList.add('open');$('#scrim').dataset.dlg='1';if(withInput)setTimeout(()=>{inp.focus();inp.select()},50);
   const done=v=>{d.classList.remove('open');if(!$('#sheet').classList.contains('open'))$('#scrim').classList.remove('open');delete $('#scrim').dataset.dlg;$('#dlgY').onclick=$('#dlgN').onclick=inp.onkeydown=null;res(v)};
   $('#dlgY').onclick=()=>done(withInput?inp.value.trim()||null:true);$('#dlgN').onclick=()=>done(withInput?null:false);
   inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();done(inp.value.trim()||null)}}})}
@@ -184,17 +192,18 @@ function renderPantry(){
   list.sort((a,b)=>(avail(b)-avail(a))||String(a.name).localeCompare(String(b.name),'he'));
   $('#pcount').textContent=all.length?`${all.filter(avail).length} מצרכים בבית`:'';
   $('#items').innerHTML=list.map(it=>{
-    const lv=LVT[it.level]?it.level:'lots',ex=isExp(it);
+    const lv=isCnt(it)?lvOf({...it,exp:''}):(LVT[it.level]?it.level:'lots'),ex=isExp(it);
     let badge='';
     if(ex)badge='<span class="badge">פג תוקף</span>';
     else if(it.exp&&it.level!=='out'){const d=dayDiff(it.exp);if(d<=3)badge=`<span class="badge soon">${d===0?'פג היום':d===1?'פג מחר':'פג בעוד '+d+' ימים'}</span>`}
-    return `<div class="it lv-${lv}${ex?' expd':''}" data-id="${esc(it.id)}">${badge}<button class="nm" data-edit style="text-align:start">${esc(it.name)}</button>${it.cat?`<div class="cat">${esc(it.cat)}</div>`:''}<div class="bot"><button class="lvp" data-cyc aria-label="מצב: ${esc(LVT[lv])}, לחיצה לשינוי">${esc(LVT[lv])}</button><span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div></div>`}).join('');
+    return `<div class="it lv-${lv}${ex?' expd':''}" data-id="${esc(it.id)}">${badge}<button class="nm" data-edit style="text-align:start">${esc(it.name)}</button>${it.cat?`<div class="cat">${esc(it.cat)}</div>`:''}<div class="bot">${isCnt(it)?`<span class="cntbox"><button class="cb" data-inc="1" aria-label="עוד אחד">+</button><b class="lvp cntv">${cnt(it)}</b><button class="cb" data-inc="-1" aria-label="אחד פחות">−</button></span>`:`<button class="lvp" data-cyc aria-label="מצב: ${esc(LVT[lv])}, לחיצה לשינוי">${esc(LVT[lv])}</button><span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`}</div></div>`}).join('');
   $('#pempty').innerHTML=list.length?'':(all.length?'<div class="empty" style="color:#3F646B">לא נמצא מצרך כזה</div>':(!auth.currentUser?'<div class="empty" style="color:#3F646B"><b>צריך להתחבר</b>כדי לשמור את המצרכים שלך<br><button class="mini" data-login style="margin-top:10px">התחברות</button></div>':S.loaded?'<div class="empty" style="color:#3F646B"><b>עוד אין מצרכים</b>לחצי על הצנצנת למעלה כדי להוסיף את מה שיש בבית</div>':'<div class="empty" style="color:#3F646B">טוען...</div>'));
 }
 $('#pcats').onclick=async e=>{if(e.target.closest('[data-new]')){if(!ready())return;const n=await dialog('שם הקטגוריה החדשה',true,'הוספה');if(!n)return;if(!S.meta.pantryCats.includes(n))putMeta({pantryCats:[...S.meta.pantryCats,n]});ui.pcat=n;renderPantry();return}
   const b=e.target.closest('[data-c]');if(!b)return;ui.pcat=ui.pcat===b.dataset.c?'הכל':b.dataset.c;renderPantry()};
 $('#pq').oninput=e=>{ui.pq=e.target.value;renderPantry()};
 $('#items').onclick=e=>{const card=e.target.closest('.it');if(!card)return;const it=S.items[card.dataset.id];if(!it)return;
+  const inc=e.target.closest('[data-inc]');if(inc){put('items',it.id,{...it,n:Math.max(0,cnt(it)+(+inc.dataset.inc))});return}
   if(e.target.closest('[data-cyc]')){const order=LV.map(l=>l[0]);const lv=order[(order.indexOf(it.level)+1)%order.length];put('items',it.id,{...it,level:lv})}
   else openItem(it)};
 $('#addItem').onclick=()=>openItem(null);
@@ -209,9 +218,19 @@ function openItem(it){
   drawSheet();$('#sheet').classList.add('open');$('#scrim').classList.add('open');
   if(!it)setTimeout(()=>$('#itName').focus(),280)}
 function drawSheet(){
+  const c=isCnt(cur);
+  $('#itMode').innerHTML=`<button type="button" class="chip ${c?'off':'on'}" data-mode="level">הרבה / חצי / קצת</button><button type="button" class="chip ${c?'on':'off'}" data-mode="count">לפי מספר</button>`;
+  $('#itLvF').classList.toggle('hide',c);$('#itBuyF').classList.toggle('hide',c);$('#itCntF').classList.toggle('hide',!c);
+  $('#itBuy').innerHTML=BUY.map(([k,t])=>`<button type="button" class="chip ${(cur.buy||'out')===k?'on':'off'}" data-buy="${k}">${t}</button>`).join('');
+  $('#itN').textContent=cnt(cur);$('#itMin').textContent=Math.max(0,+cur.min||0);
   $('#itLv').innerHTML=LV.map(([k,t])=>`<button type="button" class="lv-${k}${cur.level===k?' sel':''}" data-lv="${k}">${t}</button>`).join('');
   $('#itCats').innerHTML=S.meta.pantryCats.map(c=>`<button type="button" class="chip ${cur.cat===c?'on':'off'}" data-c="${esc(c)}">${esc(c)}</button>`).join('')+'<button type="button" class="chip off" data-new>+ חדשה</button>'}
 function closeSheet(){$('#sheet').classList.remove('open');if(!$('#scrim').dataset.dlg)$('#scrim').classList.remove('open')}
+$('#itMode').onclick=e=>{const b=e.target.closest('[data-mode]');if(!b)return;
+  if(b.dataset.mode==='count'){if(!isCnt(cur)){cur.unit='count';if(cur.n==null)cur.n=avail({...cur,unit:''})?1:0}}else{if(isCnt(cur)){cur.unit='';cur.level=cnt(cur)>0?'lots':'out'}}drawSheet()};
+$('#itBuy').onclick=e=>{const b=e.target.closest('[data-buy]');if(b){cur.buy=b.dataset.buy;drawSheet()}};
+$('#itCntF').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;const [f,d]=b.dataset.st.split(':');
+  if(f==='n')cur.n=Math.max(0,cnt(cur)+(+d));else cur.min=Math.max(0,Math.min(99,(+cur.min||0)+(+d)));drawSheet()};
 $('#itLv').onclick=e=>{const b=e.target.closest('[data-lv]');if(b){cur.level=b.dataset.lv;drawSheet()}};
 $('#itCats').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.new!==undefined){const n=await dialog('שם הקטגוריה החדשה',true,'הוספה');if(n){if(!S.meta.pantryCats.includes(n))putMeta({pantryCats:[...S.meta.pantryCats,n]});cur.cat=n;drawSheet()}return}
@@ -219,24 +238,26 @@ $('#itCats').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
 $('#itExpClr').onclick=()=>{$('#itExp').value=''};
 $('#itSave').onclick=()=>{const name=$('#itName').value.trim();if(!name){$('#itName').focus();toast('צריך שם למצרך');return}
   const dup=Object.values(S.items).find(x=>x.id!==cur.id&&norm(x.name)===norm(name));
-  if(dup&&!S.items[cur.id]){toast(`"${name}" כבר ברשימה, עדכנתי אותו`);put('items',dup.id,{...dup,level:cur.level,exp:$('#itExp').value||'',cat:cur.cat||dup.cat});closeSheet();return}
+  if(dup&&!S.items[cur.id]){toast(`"${name}" כבר ברשימה, עדכנתי אותו`);put('items',dup.id,{...dup,level:cur.level,unit:cur.unit||'',n:cur.n??null,min:cur.min??null,buy:cur.buy||dup.buy||'out',exp:$('#itExp').value||'',cat:cur.cat||dup.cat});closeSheet();return}
   put('items',cur.id,{...cur,name,exp:$('#itExp').value||''});closeSheet()};
 $('#itDel').onclick=async()=>{const it=S.items[cur.id];if(!it)return;closeSheet();del('items',it.id);toast(`"${it.name}" נמחק`,'ביטול',()=>put('items',it.id,it))};
 $('#scrim').onclick=()=>{if($('#scrim').dataset.dlg)return;closeSheet()};
 
 /* ---------- shopping list ---------- */
-function shopItems(){return Object.values(S.items).filter(it=>!avail(it))}
+function shopItems(){return Object.values(S.items).filter(needBuy)}
 function renderShop(){
   const list=shopItems();const groups={};
   for(const it of list){const g=it.cat||'שונות';(groups[g]=groups[g]||[]).push(it)}
-  $('#shList').innerHTML=list.length?Object.keys(groups).sort((a,b)=>a.localeCompare(b,'he')).map(g=>`<div class="shgroup">${esc(g)}</div>`+groups[g].sort((a,b)=>String(a.name).localeCompare(String(b.name),'he')).map(it=>`<button class="shi" data-id="${esc(it.id)}"><span class="ck">✓</span>${esc(it.name)}<span class="why">${isExp(it)&&it.level!=='out'?'פג תוקף':''}</span></button>`).join('')).join('')+'<p style="text-align:center;color:#9a7650;font-size:14px;margin-top:18px">לחיצה על פריט מסמנת שקנית אותו, והוא חוזר למקרר כ"יש סגור"</p>'
+  $('#shList').innerHTML=list.length?Object.keys(groups).sort((a,b)=>a.localeCompare(b,'he')).map(g=>`<div class="shgroup">${esc(g)}</div>`+groups[g].sort((a,b)=>String(a.name).localeCompare(String(b.name),'he')).map(it=>`<button class="shi" data-id="${esc(it.id)}"><span class="ck">✓</span>${esc(it.name)}<span class="why">${isExp(it)&&avail({...it,exp:''})?'פג תוקף':avail(it)?esc(stateTxt(it)):''}</span></button>`).join('')).join('')+'<p style="text-align:center;color:#9a7650;font-size:14px;margin-top:18px">לחיצה על פריט מסמנת שקנית אותו, והוא חוזר למקרר כ"יש סגור" (או שואלת כמה קנית)</p>'
   :'<div class="empty"><b>אין מה לקנות 🎉</b>כשמצרך מסומן "נגמר" או שעבר התאריך שלו, הוא יופיע כאן לבד</div>';
   const n=list.length;$('#shopBadge').classList.toggle('hide',!n);$('#shopN').textContent=n>99?'99+':n}
-$('#shList').onclick=e=>{const b=e.target.closest('.shi');if(!b)return;const it=S.items[b.dataset.id];if(!it)return;
+$('#shList').onclick=async e=>{const b=e.target.closest('.shi');if(!b)return;const it=S.items[b.dataset.id];if(!it)return;
+  if(isCnt(it)){const v=await dialog(`כמה ${it.name} קנית?`,true,'שמירה',{num:true,val:String(Math.max(1,(+it.min||0)+1-cnt(it)))});const k=parseInt(v,10);if(!(k>0))return;
+    put('items',it.id,{...it,n:(isExp(it)?0:cnt(it))+k,exp:''});toast(`"${it.name}": יש ${(isExp(it)?0:cnt(it))+k}`,'ביטול',()=>put('items',it.id,it));return}
   put('items',it.id,{...it,level:'closed',exp:''});toast(`"${it.name}" נקנה`,'ביטול',()=>put('items',it.id,it))};
 $('#shForm').onsubmit=e=>{e.preventDefault();const name=$('#shIn').value.trim();if(!name)return;
   const ex=Object.values(S.items).find(x=>norm(x.name)===norm(name));
-  if(ex)put('items',ex.id,{...ex,level:'out'});else put('items',uid('i'),{name,cat:'',level:'out',exp:''});
+  if(ex)put('items',ex.id,isCnt(ex)?{...ex,n:0}:{...ex,level:'out'});else put('items',uid('i'),{name,cat:'',level:'out',exp:''});
   $('#shIn').value=''};
 $('#shCopy').onclick=()=>{const t='🛒 רשימת קניות:\n'+shopItems().map(i=>'• '+i.name).join('\n');shareText(t,'הרשימה הועתקה, אפשר להדביק בוואטסאפ')};
 
@@ -254,7 +275,7 @@ function syncBubbles(){
     if(!b){const el=document.createElement('div');el.className='b';const s=document.createElement('span');el.appendChild(s);stage.appendChild(el);
       b={id:it.id,el,s,x:(W||360)*(.2+Math.random()*.6),y:top0+((H||600)-top0-bot0)*(.15+Math.random()*.7),vx:(Math.random()-.5)*44,vy:(Math.random()-.5)*44,ph:Math.random()*6.28,w:.5+Math.random()*.5,kick:0,r:base};
       el.onclick=()=>tapBubble(b);bs.push(b)}
-    b.s.textContent=it.name;b.r0=base*(SZ[it.level]||1)*(0.85+((it.name.length*37)%10)/40)}
+    b.s.textContent=it.name;b.r0=base*(SZ[lvOf(it)]||1)*(0.85+((it.name.length*37)%10)/40)}
   $('#eatEmpty').classList.toggle('hide',!!want.length);
   $('#eatEmpty').innerHTML=want.length?'':'<b style="font-size:20px">אין כרגע משהו מוכן לאכילה</b><br>במסך המצרכים, סמני מצרכים בקטגוריה "מוכן לאכילה" והם יצופו כאן כבועות';
   if(menuFor&&!ids.has(menuFor.id))hideMenu();
@@ -285,9 +306,10 @@ function start(){measure();running=true;requestAnimationFrame(n=>{last=n;step(n)
 new IntersectionObserver(es=>{visible=es[0].isIntersecting;if(visible&&!running)start();if(!visible)hideMenu()},{threshold:.15}).observe($('#eat'));
 const stageRO=new ResizeObserver(measure);stageRO.observe(stage);
 function tapBubble(b){b.kick=1;b.vx+=(Math.random()-.5)*60;b.vy-=20;const it=S.items[b.id];if(!it)return;menuFor=b;
-  const m=$('#bubMenu');m.innerHTML=`<b>${esc(it.name)}</b><span style="color:#7FA3AA;font-weight:600">${esc(LVT[it.level]||'')}</span><button class="mini" data-a="less">לקחתי, פחות</button><button class="mini" data-a="out">נגמר</button>`;m.classList.remove('hide')}
+  const m=$('#bubMenu');m.innerHTML=`<b>${esc(it.name)}</b><span style="color:#7FA3AA;font-weight:600">${esc(stateTxt(it)||'')}</span><button class="mini" data-a="less">לקחתי, פחות</button><button class="mini" data-a="out">נגמר</button>`;m.classList.remove('hide')}
 function hideMenu(){menuFor=null;$('#bubMenu').classList.add('hide')}
 $('#bubMenu').onclick=e=>{const a=e.target.closest('[data-a]');if(!a||!menuFor)return;const it=S.items[menuFor.id];if(!it)return hideMenu();
+  if(isCnt(it)){const n=a.dataset.a==='out'?0:Math.max(0,cnt(it)-1);put('items',it.id,{...it,n});toast(needBuy({...it,n})?`"${it.name}" עבר לרשימת הקניות`:`"${it.name}": נשארו ${n}`,'ביטול',()=>put('items',it.id,it));return hideMenu()}
   const order=['closed','lots','half','little','out'];const lv=a.dataset.a==='out'?'out':order[Math.min(4,order.indexOf(it.level)+1)];
   put('items',it.id,{...it,level:lv});toast(lv==='out'?`"${it.name}" עבר לרשימת הקניות`:`"${it.name}": ${LVT[lv]}`,'ביטול',()=>put('items',it.id,it));hideMenu()};
 stage.addEventListener('click',e=>{if(!e.target.closest('.b'))hideMenu()});
@@ -324,9 +346,11 @@ let viewId=null;
 function openView(id){viewId=id;ui.amt='';renderView();openOv('rv');const r=S.recipes[id]||FOREIGN[id];if(r)watchReviews(r)}
 function amtBlock(r){const names=[...new Set(arr(r.ings).map(i=>String(i.name||'').trim()).filter(n=>norm(n)))];if(!names.length)return'';
   if(ui.amt&&!names.includes(ui.amt))ui.amt='';
-  const chips=names.map(n=>{const it=findItem(n),lv=it?(isExp(it)?'out':(LVT[it.level]?it.level:'lots')):'out';
-    return `<button class="chip ingc lv-${lv}${ui.amt===n?' sel':''}" data-n="${esc(n)}">${esc(n)}<span class="ingl">${esc(LVT[lv])}</span></button>`}).join('');
+  const chips=names.map(n=>{const it=findItem(n),lv=it?lvOf(it):'out';
+    return `<button class="chip ingc lv-${lv}${ui.amt===n?' sel':''}" data-n="${esc(n)}">${esc(n)}<span class="ingl">${esc(it?stateTxt(it):'נגמר')}</span></button>`}).join('');
   const it=ui.amt?findItem(ui.amt):null,cur=it?(isExp(it)?'out':it.level):'out';
+  if(it&&isCnt(it))return `<div class="rvamt" id="rvAmt"><h4>כמה נשאר?</h4><p class="amtnote">לחיצה על מצרך ואז בחירה כמה נשאר ממנו בבית</p><div class="wrap">${chips}</div>
+  <div class="amtpick"><div class="amtt">כמה ${esc(ui.amt)} יש?</div><div class="stepper"><button type="button" data-inc="1">+</button><b>${isExp(it)?0:cnt(it)}</b><button type="button" data-inc="-1">−</button></div></div></div>`;
   return `<div class="rvamt" id="rvAmt"><h4>כמה נשאר?</h4><p class="amtnote">לחיצה על מצרך ואז בחירה כמה נשאר ממנו בבית</p><div class="wrap">${chips}</div>
   ${ui.amt?`<div class="amtpick"><div class="amtt">כמה ${esc(ui.amt)} נשאר?</div><div class="lvrow">${LV.map(([k,t])=>`<button type="button" class="lv-${k}${cur===k?' sel':''}" data-lv="${k}">${t}</button>`).join('')}</div></div>`:''}</div>`}
 function renderView(){const own=!!S.recipes[viewId];const r=S.recipes[viewId]||FOREIGN[viewId];if(!r){closeOv('rv');return}$('#rvEdit').textContent=own?'עריכה':'הוספה למתכונים שלי';
@@ -342,6 +366,7 @@ function renderView(){const own=!!S.recipes[viewId];const r=S.recipes[viewId]||F
   ${r.notes?`<h4>הערות</h4><div class="txt">${esc(r.notes)}</div>`:''}
   ${amtBlock(r)}`;
   const ac=$('#rvAmt');if(ac)ac.onclick=e=>{const c=e.target.closest('[data-n]');if(c){ui.amt=ui.amt===c.dataset.n?'':c.dataset.n;return renderView()}
+    const inc=e.target.closest('[data-inc]');if(inc&&ui.amt&&ready()){const it=findItem(ui.amt);if(it){const n=Math.max(0,(isExp(it)?0:cnt(it))+(+inc.dataset.inc));put('items',it.id,{...it,n,exp:isExp(it)?'':it.exp})}return}
     const l=e.target.closest('[data-lv]');if(!l||!ui.amt||!ready())return;const it=findItem(ui.amt),lv=l.dataset.lv;
     if(it)put('items',it.id,{...it,level:lv,...(lv!=='out'&&isExp(it)?{exp:''}:{})});else put('items',uid('i'),{name:ui.amt,cat:'',level:lv,exp:''});
     toast(`${ui.amt}: ${LVT[lv]}`);ui.amt='';renderView()};
